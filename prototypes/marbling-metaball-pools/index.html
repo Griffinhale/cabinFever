@@ -66,6 +66,18 @@
     const FIELD_RIM_BAND = 0.42;
     const FIELD_INFLUENCE_FACTOR = 2.35;
     const DIRTY_PADDING_CELLS = 3;
+    // R3 — coordinate-space domain warp budget. The whole pool's sample point
+    // is displaced by up to ±DOMAIN_WARP_PX before lobe accumulation, so blob
+    // edges read as fluid instead of algorithmically smooth. Bounds /
+    // influence-radius checks grow by this amount so the warp can never push
+    // a sample outside its candidate pool's culling rect.
+    const DOMAIN_WARP_PX = 14;
+    // R2 — two-pigment seam blend. When the bestField - secondField margin
+    // is below SEAM_BAND, the owning pigment LERPs toward the runner-up's
+    // pigment (capped at SEAM_BLEND_MAX so the owner stays identifiable).
+    // Same idea Spike A applied to the SDF; transplants here unchanged.
+    const SEAM_BAND = 0.55;
+    const SEAM_BLEND_MAX = 0.42;
     const FULL_REDRAW_COVERAGE = 0.52;
     const MAX_HOLD_MS = 2100;
     const MIN_HOLD_MS = 80;
@@ -232,7 +244,18 @@
       clearPigmentRects(rects);
       evaluateField(renderPools, rects);
 
-      pigmentLayer.noStroke();
+      // R1 — direct pixel writes. The previous loop did pigmentLayer.fill()
+      // + .rect() per owned cell. In Canvas2D, every fillStyle change flushes
+      // the previous batch, so 30k cells = 30k flushes; that was the dominant
+      // cost driving the "laggy" feel. Now we loadPixels() once, write
+      // cellSize*cellSize blocks of bytes per cell into the typed array, and
+      // updatePixels() once at the end. About 5-10x faster on warm cache.
+      pigmentLayer.loadPixels();
+      const pix = pigmentLayer.pixels;
+      const layerW = pigmentLayer.width;
+      const layerH = pigmentLayer.height;
+      const cellSize = quality.cellSize;
+
       for (const rect of rects) {
         for (let gy = rect.y0; gy < rect.y1; gy++) {
           for (let gx = rect.x0; gx < rect.x1; gx++) {
@@ -240,11 +263,14 @@
             if (!cell || cell.owner < 0) continue;
             const pool = renderPools[cell.owner];
             if (!pool) continue;
+            const second = cell.secondOwner >= 0 ? renderPools[cell.secondOwner] : null;
             const neighborRim = hasDifferentNeighbor(gx, gy, cell.owner);
-            drawPigmentCell(gx, gy, cell, pool, neighborRim);
+            writePigmentCell(pix, layerW, layerH, cellSize, gx, gy, cell, pool, second, neighborRim);
           }
         }
       }
+
+      pigmentLayer.updatePixels();
 
       lastRenderMs = performance.now() - startedAt;
       if (DEBUG_PERF) {
@@ -255,7 +281,8 @@
 
     // Metaball field evaluation: child lobes inside a pool sum their smooth
     // influence so a single pigment identity merges organically. We deliberately
-    // evaluate each pool separately instead of one global field.
+    // evaluate each pool separately instead of one global field. R2 also tracks
+    // the runner-up owner so the renderer can blend pigment colors at seams.
     function evaluateField(renderPools, rects) {
       const cellSize = quality.cellSize;
       for (const rect of rects) {
@@ -267,28 +294,32 @@
             let best = -1;
             let bestField = 0;
             let bestAge = -1;
+            let second = -1;
             let secondField = 0;
             for (const i of candidates) {
               const pool = renderPools[i];
               if (!pool.containsPoint(x, y)) continue;
               const f = pool.fieldAt(x, y);
-              if (f > secondField) secondField = f;
               // Ownership/clipping strategy: each cell can have exactly one owner.
               // Strongest normalized pool field wins above threshold; near-ties go
               // to the newer pool, making fresh pigment read as sitting on top while
               // preventing different pigment identities from summing into one blob.
               const newerTie = Math.abs(f - bestField) < 0.045 && pool.createdAt > bestAge;
               if (f > bestField || (f > FIELD_THRESHOLD && newerTie)) {
+                second = best;
                 secondField = bestField;
-                bestField = f;
                 best = i;
+                bestField = f;
                 bestAge = pool.createdAt;
+              } else if (f > secondField) {
+                second = i;
+                secondField = f;
               }
             }
             const idx = gx + gy * fieldCols;
             field[idx] = bestField >= FIELD_THRESHOLD
-              ? { owner: best, strength: bestField, margin: bestField - secondField }
-              : { owner: -1, strength: bestField, margin: 0 };
+              ? { owner: best, secondOwner: second, strength: bestField, margin: bestField - secondField }
+              : { owner: -1, secondOwner: -1, strength: bestField, margin: 0 };
           }
         }
       }
@@ -306,32 +337,64 @@
       return false;
     }
 
-    // Contour/rim rendering: threshold bands darken the outer edge and neighbor
-    // changes darken pigment-pigment seams, so clipping boundaries read as
-    // intentional marbling contours instead of accidental field overlap.
-    function drawPigmentCell(gx, gy, cell, pool, neighborRim) {
-      const cellSize = quality.cellSize;
-      const x = gx * cellSize;
-      const y = gy * cellSize;
+    // Contour/rim/seam rendering: threshold bands darken the outer edge,
+    // neighbour-disagree cells get a stronger rim, and (R2) when a runner-up
+    // owner exists with a small field-strength margin, the owner's pigment
+    // LERPs toward the runner-up's pigment to produce the muddy color band
+    // real marbling shows where two pigments meet.
+    function writePigmentCell(pix, layerW, layerH, cellSize, gx, gy, cell, pool, second, neighborRim) {
+      const x0 = gx * cellSize;
+      const y0 = gy * cellSize;
+
       const n = stableNoise(gx, gy, pool.seed);
       const edgeT = constrain((cell.strength - FIELD_THRESHOLD) / FIELD_RIM_BAND, 0, 1);
-      const alpha = 82 + 72 * constrain(edgeT, 0, 1);
+      const alphaBase = 82 + 72 * constrain(edgeT, 0, 1);
       const rimT = neighborRim ? 0.72 : Math.max(0, 1 - edgeT) * 0.62;
       const washT = constrain((cell.strength - 1.5) / 3.2, 0, 0.48);
       const washed = mixRgb(pool.rgb.base, pool.rgb.wash, washT);
-      const c = mixRgb(washed, pool.rgb.rim, rimT);
-      pigmentLayer.fill(
-        constrain(c.r + (n - 0.5) * 10, 0, 255),
-        constrain(c.g + (n - 0.5) * 10, 0, 255),
-        constrain(c.b + (n - 0.5) * 10, 0, 255),
-        neighborRim ? 166 : alpha
-      );
-      pigmentLayer.rect(x, y, cellSize + 0.8, cellSize + 0.8);
+      let c = mixRgb(washed, pool.rgb.rim, rimT);
 
-      if (neighborRim && (gx + gy) % 2 === 0) {
-        pigmentLayer.fill(pool.rgb.rim.r, pool.rgb.rim.g, pool.rgb.rim.b, 46);
-        pigmentLayer.rect(x, y, cellSize + 0.8, cellSize + 0.8);
+      // R2 — two-pigment seam blend.
+      if (second && cell.margin >= 0) {
+        const seamT = (1 - smoothstep(0, SEAM_BAND, cell.margin)) * SEAM_BLEND_MAX;
+        if (seamT > 0.001) {
+          const partner = mixRgb(second.rgb.base, second.rgb.wash, washT);
+          c = mixRgb(c, partner, seamT);
+        }
       }
+
+      const noiseShift = (n - 0.5) * 10;
+      const r = clampByte(c.r + noiseShift);
+      const g = clampByte(c.g + noiseShift);
+      const b = clampByte(c.b + noiseShift);
+      const a = neighborRim ? 166 : (alphaBase | 0);
+
+      // Inline cellSize×cellSize block write. Hot path: keep loop tight.
+      for (let py = 0; py < cellSize; py++) {
+        const yy = y0 + py;
+        if (yy < 0 || yy >= layerH) continue;
+        let off = (yy * layerW + x0) * 4;
+        for (let px = 0; px < cellSize; px++) {
+          const xx = x0 + px;
+          if (xx >= 0 && xx < layerW) {
+            pix[off]     = r;
+            pix[off + 1] = g;
+            pix[off + 2] = b;
+            pix[off + 3] = a;
+          }
+          off += 4;
+        }
+      }
+    }
+
+    function clampByte(v) {
+      return v < 0 ? 0 : v > 255 ? 255 : v | 0;
+    }
+
+    function smoothstep(edge0, edge1, x) {
+      const t = (edge1 === edge0) ? 0 : (x - edge0) / (edge1 - edge0);
+      const ct = t < 0 ? 0 : t > 1 ? 1 : t;
+      return ct * ct * (3 - 2 * ct);
     }
 
     function chooseInitialQuality() {
@@ -734,20 +797,24 @@
           const ly = this.center.y + sin(lobe.angle) * lobe.offsetNow;
           const influenceRadius = Math.max(8, lobe.radius * FIELD_INFLUENCE_FACTOR + 10);
           const warpRadius = lobe.radius * 0.18;
+          // Per-lobe directional warp budget + global coord-space warp budget.
+          // Bounds must include both so the culling rect can never reject a
+          // sample that would have been displaced into the lobe's footprint.
+          const totalWarp = warpRadius + DOMAIN_WARP_PX;
           this.sampleLobes.push({
             x: lx,
             y: ly,
             radius: lobe.radius,
             radius2: lobe.radius * lobe.radius,
-            influence2: (influenceRadius + warpRadius) * (influenceRadius + warpRadius),
+            influence2: (influenceRadius + totalWarp) * (influenceRadius + totalWarp),
             phase: lobe.phase,
             phaseCos: cos(lobe.phase),
             phaseSin: sin(lobe.phase)
           });
-          x0 = Math.min(x0, lx - influenceRadius - warpRadius);
-          y0 = Math.min(y0, ly - influenceRadius - warpRadius);
-          x1 = Math.max(x1, lx + influenceRadius + warpRadius);
-          y1 = Math.max(y1, ly + influenceRadius + warpRadius);
+          x0 = Math.min(x0, lx - influenceRadius - totalWarp);
+          y0 = Math.min(y0, ly - influenceRadius - totalWarp);
+          x1 = Math.max(x1, lx + influenceRadius + totalWarp);
+          y1 = Math.max(y1, ly + influenceRadius + totalWarp);
         }
         this.pixelBounds = { x0, y0, x1, y1 };
         this.fieldRect = clampRect({
@@ -764,12 +831,24 @@
       }
 
       fieldAt(x, y) {
+        // R3 — coordinate-space domain warp on the input sample. One Perlin
+        // octave per axis, seeded by pool so sibling pools don't co-warp.
+        // The whole pool deforms together (all lobes share this offset),
+        // which is what we want for marbling: the pool's silhouette
+        // becomes fluid while individual lobes still combine smoothly.
+        const wx = noise(x * 0.011 + this.seed * 0.001, y * 0.011 + 13.7);
+        const wy = noise(x * 0.011 + this.seed * 0.001 + 31.7, y * 0.011 - 5.1);
+        const sx = x + (wx - 0.5) * (DOMAIN_WARP_PX * 2);
+        const sy = y + (wy - 0.5) * (DOMAIN_WARP_PX * 2);
+
         let sum = 0;
         for (const lobe of this.sampleLobes) {
-          const roughDx = x - lobe.x;
-          const roughDy = y - lobe.y;
+          const roughDx = sx - lobe.x;
+          const roughDy = sy - lobe.y;
           if (roughDx * roughDx + roughDy * roughDy > lobe.influence2) continue;
-          const warp = (stableNoise(floor(x * 0.025), floor(y * 0.025), this.seed + lobe.phase) - 0.5) * lobe.radius * 0.18;
+          // Smaller per-lobe warp retained for sub-blob asymmetry: the global
+          // coord warp gives fluid pool edges, this gives lobe-internal break-up.
+          const warp = (stableNoise(floor(sx * 0.025), floor(sy * 0.025), this.seed + lobe.phase) - 0.5) * lobe.radius * 0.10;
           const dx = roughDx + lobe.phaseCos * warp;
           const dy = roughDy + lobe.phaseSin * warp;
           const d2 = dx * dx + dy * dy + 18;
