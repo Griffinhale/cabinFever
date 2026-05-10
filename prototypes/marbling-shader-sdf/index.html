@@ -280,34 +280,52 @@
         return uv * u_resolution;
       }
 
-      float boundaryWarp(vec2 px, vec2 centerPx, float seed, float radius) {
-        vec2 d = px - centerPx;
-        float a = atan(d.y, d.x);
-        float r = max(length(d), 1.0);
-        float angular = fbm(vec2(cos(a) * 2.2 + seed, sin(a) * 2.2 - seed));
-        float current = fbm(px * 0.010 + vec2(seed * 13.7, seed * 5.1));
-        float fine = noise(vec2(a * 7.0 + seed * 20.0, r * 0.030));
-        float strength = mix(2.2, 8.5, smoothstep(18.0, 120.0, radius));
-        return (angular - 0.5) * strength + (current - 0.5) * strength * 0.65 + (fine - 0.5) * 2.2;
+      // Spike A1 — coordinate-space domain warp.
+      // Replaces the prior radial-only perturbation. Two octaves of fbm displace the
+      // input pixel itself before distance is computed, so neighbouring pixels of the
+      // same drop boundary land at different warped positions and the edge stops being
+      // a clean function of (angle, radius). This is the Inigo Quilez domain-warp
+      // pattern (https://iquilezles.org/articles/warp/) — same idea any shader artist
+      // reaches for when they want fluid blob edges instead of algorithmically-warped
+      // circles.
+      vec2 domainWarp(vec2 px, float seed) {
+        vec2 q = vec2(fbm(px * 0.006 + seed),
+                      fbm(px * 0.006 + seed + 31.7));
+        vec2 r = vec2(fbm(px * 0.012 + 4.0 * q + seed * 1.3),
+                      fbm(px * 0.012 + 4.0 * q + seed * 2.7));
+        return r - 0.5;
       }
 
-      float dropSignedDistance(vec2 px, vec4 geom) {
-        // SDF/metaball field math: each pigment drop is treated as a warped circle.
-        // Negative distance means inside the implicit region. The warp perturbs the
-        // radius rather than animating the coordinates, so settled frames are static.
-        vec2 centerPx = vec2(geom.x, geom.y) * u_resolution;
-        float radius = geom.z;
-        float warpedRadius = radius + boundaryWarp(px, centerPx, geom.w, radius);
-        return length(px - centerPx) - warpedRadius;
+      // Growth-aware warp amplitude: young drops are smooth, settled drops carry more
+      // boundary texture. Numbers preserved from the prior radial warp's
+      // mix(2.2, 8.5, smoothstep(18, 120, radius)) so visual amplitude is comparable.
+      // growth-aware warp scaling
+      // ported from
+      //   prototypes/marbling-radial-boundary/index.html:520-522
+      float warpStrength(float radius, float growth01) {
+        float baseAmp = mix(2.2, 8.5, smoothstep(18.0, 120.0, radius));
+        // youngDropFade: drops just born stay tight; mature drops earn full amplitude.
+        float youngDropFade = smoothstep(0.18, 0.92, growth01);
+        return baseAmp * mix(0.45, 1.0, youngDropFade);
       }
 
-      float ownershipScore(vec2 px, vec4 geom) {
-        // Weighted/power distance gives larger drops room to claim space while still
-        // producing nearest-owner seams. This is a collision illusion, not conserved
-        // material displacement: pixels are assigned to the best implicit owner.
+      float dropSignedDistance(vec2 px, vec4 geom, float growth01) {
+        // The warp now displaces the sample coordinate (Spike A1). The drop is a
+        // circle in warped space; in screen space its boundary becomes a fluid blob.
         vec2 centerPx = vec2(geom.x, geom.y) * u_resolution;
         float radius = max(geom.z, 1.0);
-        float d = length(px - centerPx) + boundaryWarp(px, centerPx, geom.w, radius) * 0.52;
+        vec2 warped = px + domainWarp(px, geom.w) * warpStrength(radius, growth01);
+        return length(warped - centerPx) - radius;
+      }
+
+      float ownershipScore(vec2 px, vec4 geom, float growth01) {
+        // Same warped-coord trick as the SDF, scaled down a touch so ownership
+        // arbitration is slightly less wobbly than the visible boundary. This still
+        // a collision illusion (nearest implicit owner), not conserved material.
+        vec2 centerPx = vec2(geom.x, geom.y) * u_resolution;
+        float radius = max(geom.z, 1.0);
+        vec2 warped = px + domainWarp(px, geom.w) * warpStrength(radius, growth01) * 0.52;
+        float d = length(warped - centerPx);
         return d / radius - 0.070 * radius / 100.0;
       }
 
@@ -332,20 +350,24 @@
         float secondScore = 1.0e6;
         float bestSdf = 1.0e6;
         int owner = -1;
+        int secondOwner = -1;
 
         for (int i = 0; i < MAX_DROPS; i++) {
           if (i >= u_dropCount) { break; }
           vec4 geom = u_dropGeom[i];
-          float sdf = dropSignedDistance(px, geom);
-          float score = ownershipScore(px, geom);
+          float growth01 = clamp(geom.z / max(u_dropRim[i].a, 1.0), 0.0, 1.0);
+          float sdf = dropSignedDistance(px, geom, growth01);
+          float score = ownershipScore(px, geom, growth01);
 
           if (score < bestScore) {
             secondScore = bestScore;
+            secondOwner = owner;
             bestScore = score;
             bestSdf = sdf;
             owner = i;
           } else if (score < secondScore) {
             secondScore = score;
+            secondOwner = i;
           }
         }
 
@@ -366,23 +388,45 @@
           float bodyMask = 1.0 - smoothstep(-10.0, 2.0, bestSdf);
           float rimMask = smoothstep(6.0, -1.0, abs(bestSdf));
           float stainMask = 1.0 - smoothstep(12.0, 42.0, bestSdf);
-          float seam = 1.0 - smoothstep(0.010, 0.105, abs(secondScore - bestScore));
+
+          // Spike A2 + A3 — two-owner pigment blend with adaptive seam width.
+          // The previous code only painted a thin u_accent stripe along
+          //   smoothstep(0.010, 0.105, gap) — basically a hairline seam line.
+          // Real marbling's most recognisable feature is a *band* of muddy color
+          // where two pigments meet (indigo + ochre → green, etc.). We now
+          // directly LERP the owner's fill toward the runner-up's fill across a
+          // wider band whose width scales with local drop radius (A3): bigger
+          // pools diffuse pigment further. Cap at 0.45 so the dominant owner
+          // stays identifiable.
+          float gap = abs(secondScore - bestScore);
+          float seamWidth = mix(0.10, 0.30, clamp(radius / 120.0, 0.0, 1.0));
+          float blend = (1.0 - smoothstep(0.0, seamWidth, gap)) * 0.45;
+          vec3 neighborFill = (secondOwner >= 0)
+            ? u_dropColor[secondOwner].rgb
+            : fill;
+
+          // Tight accent kept for granulation: when two pigments almost-perfectly
+          // overlap (gap ~ 0) the marbler can still see a fine line of crystallised
+          // edge between them. Much weaker than before, mostly visible up close.
+          float accentLine = 1.0 - smoothstep(0.0, 0.02, gap);
 
           float wash = fbm(px * 0.018 + geom.w * 24.0);
           float granule = noise(px * 1.65 + geom.w * 311.0);
           float vein = fbm(vec2(atan(rel.y, rel.x) * 4.0 + geom.w * 9.0, radial * 7.5));
 
-          vec3 pigment = fill;
+          vec3 pigment = mix(fill, neighborFill, blend);
           pigment = mix(pigment, rim, rimMask * 0.55);
-          pigment = mix(pigment, u_accent, seam * bodyMask * 0.18);
+          pigment = mix(pigment, u_accent, accentLine * bodyMask * 0.06);
           pigment *= 0.88 + wash * 0.22 - ageLayer * 0.035;
           pigment -= (1.0 - smoothstep(0.35, 0.96, granule)) * 0.035;
           pigment += (vein - 0.5) * 0.065 * (1.0 - rimMask) * mix(1.15, 0.85, growth01);
 
-          vec3 stainedPaper = mix(color, fill, stainMask * (0.07 + growth01 * 0.04));
+          // Stain bloom uses the blended pigment too — keeps the wet-into-wet feel
+          // around seams instead of bleeding the wrong color into the paper.
+          vec3 stainedPaper = mix(color, pigment, stainMask * (0.07 + growth01 * 0.04));
           color = mix(stainedPaper, pigment, edgeMask * (0.70 + bodyMask * 0.23));
           color = mix(color, rim, rimMask * mix(0.30, 0.20, growth01));
-          color = mix(color, u_accent, seam * edgeMask * 0.16);
+          color = mix(color, u_accent, accentLine * edgeMask * 0.05);
         }
 
         gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
