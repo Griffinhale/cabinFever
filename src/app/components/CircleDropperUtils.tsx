@@ -9,7 +9,7 @@ export const setup = (p: p5, particles: Particle[], checkScroll: () => void) => 
 };
 
 export const draw = (p: p5, particles: Particle[]) => {
-  p.background(255);
+  p.clear();
 
   // Loop through particles to update and display them
   for (let i = particles.length - 1; i >= 0; i--) {
