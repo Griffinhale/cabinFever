@@ -35,8 +35,7 @@ Round two specifically addresses feedback that the raster version was visually p
 ## Run
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-raster/prototypes/marbling-raster-ownership
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open `http://localhost:8123`.

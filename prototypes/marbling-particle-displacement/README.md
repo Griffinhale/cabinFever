@@ -53,17 +53,16 @@ Touch handlers return `false`, the page uses `touch-action: none`, and the canva
 
 ## Run
 
-From the worktree root:
+From the repo root:
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-particles
-python3 -m http.server 8123 --directory prototypes/marbling-particle-displacement
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open:
 
 ```text
-http://localhost:8123
+http://localhost:8123/prototypes/marbling-particle-displacement/
 ```
 
 You can also open `prototypes/marbling-particle-displacement/index.html` directly in a browser, but using a local server is the preferred comparison path.

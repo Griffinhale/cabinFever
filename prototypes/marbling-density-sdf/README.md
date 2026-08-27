@@ -8,17 +8,16 @@ This prototype is intentionally isolated from the Next.js app. It is one static 
 
 ## Run
 
-From this prototype folder:
+From the repo root:
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-density-sdf/prototypes/marbling-density-sdf
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open:
 
 ```text
-http://localhost:8123
+http://localhost:8123/prototypes/marbling-density-sdf/
 ```
 
 ## Controls

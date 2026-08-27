@@ -67,14 +67,13 @@ The canvas intentionally has only a tiny lower-left hint.
 From this folder:
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-shader/prototypes/marbling-shader-sdf
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open:
 
 ```text
-http://localhost:8123
+http://localhost:8123/prototypes/marbling-shader-sdf/
 ```
 
 Because p5 is loaded dynamically from a CDN after the visible diagnostic shell is on the page, the page needs network access for first load unless the dependency is already cached. If the CDN is blocked or hangs, the cream page and top-left diagnostic remain visible instead of a blank page.

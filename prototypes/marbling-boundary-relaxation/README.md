@@ -58,14 +58,13 @@ Tiny corner hints are the only visible UI.
 ## Run
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-relaxation/prototypes/marbling-boundary-relaxation
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open:
 
 ```text
-http://localhost:8123
+http://localhost:8123/prototypes/marbling-boundary-relaxation/
 ```
 
 No build step is required.

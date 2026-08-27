@@ -8,17 +8,16 @@ The prototype remains intentionally isolated from the Next.js app. It is one sta
 
 ## Run
 
-From this prototype folder:
+From the repo root:
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-density-fluid/prototypes/marbling-density-hybrid
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open:
 
 ```text
-http://localhost:8123
+http://localhost:8123/prototypes/marbling-density-hybrid/
 ```
 
 ## Controls

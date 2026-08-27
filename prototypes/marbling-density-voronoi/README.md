@@ -15,17 +15,16 @@ This prototype is standalone p5.js in a single HTML file, isolated from the Next
 
 ## Run
 
-From this prototype folder:
+From the repo root:
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-density-voronoi/prototypes/marbling-density-voronoi
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open:
 
 ```text
-http://localhost:8123
+http://localhost:8123/prototypes/marbling-density-voronoi/
 ```
 
 The page can also be opened directly as `index.html`.

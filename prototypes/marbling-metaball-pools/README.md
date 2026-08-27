@@ -8,17 +8,16 @@ This prototype is intentionally isolated from the Next.js app. It is one static 
 
 ## Run
 
-From this prototype folder:
+From the repo root:
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-metaballs/prototypes/marbling-metaball-pools
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open:
 
 ```text
-http://localhost:8123
+http://localhost:8123/prototypes/marbling-metaball-pools/
 ```
 
 You can also open `index.html` directly in a browser, but the static server path is preferred for comparable prototype testing.

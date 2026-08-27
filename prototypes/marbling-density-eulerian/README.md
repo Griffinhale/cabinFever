@@ -10,17 +10,16 @@ This prototype is intentionally isolated from the app. It is one static page wit
 
 ## Run
 
-From this prototype folder:
+From the repo root:
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-density-eulerian/prototypes/marbling-density-eulerian
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open:
 
 ```text
-http://localhost:8123
+http://localhost:8123/prototypes/marbling-density-eulerian/
 ```
 
 ## Controls

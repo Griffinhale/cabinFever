@@ -61,8 +61,7 @@ Touch input uses p5 touch handlers and returns `false` to suppress page scrollin
 ## Run
 
 ```bash
-cd /workspace/projects/Griffinhale_git/worktrees/cabinFever-marbling-radial/prototypes/marbling-radial-boundary
-python3 -m http.server 8123
+node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
 Open `http://localhost:8123`.
