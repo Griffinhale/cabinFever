@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cabinfever capture</title>
+<style>html,body{margin:0;background:#f1ebdd}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="paper"></canvas>
+<!--
+  The page tools/figures.mjs drives. Everything is read from the query string so
+  one page can produce every figure:
+    ?substrate=grains|fluid  &seed=N  &w=1280  &h=800  &rake=0|1  &palette=N
+  It sets window.__figureReady when the composition is settled and painted.
+-->
+<script type="module">
+  import { marble, grains, fluid, palettes } from '../src/index.js';
+  import { runFigureScript } from './figure-script.js';
+
+  const q = new URLSearchParams(location.search);
+  const width = Number(q.get('w') || 1280);
+  const height = Number(q.get('h') || 800);
+  const canvas = document.getElementById('paper');
+  canvas.width = width;
+  canvas.height = height;
+
+  const substrate = q.get('substrate') === 'fluid' ? fluid() : grains();
+  const m = marble(canvas, {
+    substrate,
+    palette: palettes[Number(q.get('palette') || 0)],
+    seed: Number(q.get('seed') || 20260508),
+    // Figures must not depend on how fast the capture machine happens to be.
+    adaptiveQuality: false,
+  });
+
+  try {
+    runFigureScript(m, { rake: q.get('rake') !== '0' });
+    window.__figureReady = true;
+  } catch (err) {
+    window.__figureError = String(err && err.stack || err);
+  }
+</script>
+</body>
+</html>

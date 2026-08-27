@@ -6,24 +6,13 @@
     "height": 800
   },
   "browser": "firefox 152.0.5",
-  "webgl": false,
-  "drops": 9,
-  "rakePasses": 2,
   "figures": [
-    "marbling-radial-boundary.png",
-    "marbling-raster-ownership.png",
-    "marbling-shader-sdf.png",
-    "marbling-particle-displacement.png",
-    "marbling-metaball-pools.png",
-    "marbling-boundary-relaxation.png",
-    "marbling-density-eulerian.png",
-    "marbling-density-particles.png",
-    "marbling-density-hybrid.png",
-    "marbling-density-fluid.png",
-    "marbling-density-voronoi.png",
-    "marbling-density-sdf.png"
-  ],
-  "notes": [
-    "captured without WebGL; marbling-shader-sdf shows its 2D fallback renderer"
+    "grains.png",
+    "fluid.png",
+    "grains-uncombed.png",
+    "palette-traditional.png",
+    "palette-bright.png",
+    "palette-subdued.png",
+    "palette-ink.png"
   ]
 }

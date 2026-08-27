@@ -5,7 +5,7 @@ review notes, and adversarial panels that produced the twelve prototypes, kept
 because the method is part of what this repo is evidence of.
 
 If you want to understand the prototypes, read
-[`../comparison.md`](../comparison.md) instead. If you want to understand how
+[`../prototypes.md`](../prototypes.md) instead. If you want to understand how
 they were decided on and argued over, read these.
 
 **They have not been rewritten.** File paths, branch names, and worktree
@@ -13,14 +13,20 @@ locations inside these documents refer to the layout at the time they were
 written, and several of those paths no longer exist. They are left as they were
 rather than quietly edited into agreement with the present.
 
+The prototypes these documents plan no longer exist in the tree. Two of them
+became the `grains` and `fluid` substrates in `src/`; the rest are in the git
+history. [`../prototypes.md`](../prototypes.md) explains which and why.
+
 ## Round one: choosing an architecture
 
 The design brief, then six implementation plans, then six feedback passes after
 a round of looking at the results together.
 
+- [`architecture-options.md`](architecture-options.md) — the design-space matrix
+  and the six-dimension weighted rubric, written before any code. The rubric was
+  never scored.
 - [`radial-boundary-first-plan.md`](radial-boundary-first-plan.md) — the original
-  single-prototype plan, before the comparison was broadened to six. Targets a
-  `prototypes/marbling-standalone/` directory that became `marbling-radial-boundary`.
+  single-prototype plan, before the comparison was broadened to six.
 - Implementation plans:
   [radial-boundary](radial-boundary-implementation-plan.md) ·
   [raster-ownership](raster-ownership-implementation-plan.md) ·

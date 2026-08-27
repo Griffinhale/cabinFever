@@ -3,6 +3,13 @@
 Date: 2026-05-08
 Project: cabinFever marbling prototype
 
+> **Read this as the brief, not the current state.** It was written before any
+> code existed and still talks about p5 sketches and a Next.js app, neither of
+> which the repo has any more. What it gets right — and what the library still
+> holds itself to — is the interaction: press and hold, longer means more paint,
+> drops grow until they meet a neighbour, the image goes static once it settles.
+> For what actually shipped, see [`prototypes.md`](prototypes.md) and the README.
+
 ## Purpose
 
 Build an interactive marbling canvas that starts blank and lets users drop virtual pigment onto a cream paper/water surface. Each drop grows slowly, collides with neighboring drops and edges, and forms organic Voronoi-like bounded regions. The first deliverable should be a standalone p5/HTML prototype, not a full Next.js integration.

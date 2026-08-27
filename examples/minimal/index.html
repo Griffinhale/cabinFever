@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cabinfever — minimal</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f1ebdd; }
+  canvas { display: block; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="paper"></canvas>
+
+<!--
+  The smallest useful embed. Press and hold to drop pigment, shift-drag to comb,
+  P for palette, R to reset. Everything else is defaults.
+-->
+<script type="module">
+  import { marble, attachPointer } from '../../src/index.js';
+
+  const canvas = document.getElementById('paper');
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+
+  const m = marble(canvas, { seed: 20260508 });
+  attachPointer(m);
+  m.run();
+
+  addEventListener('resize', () => m.resize(innerWidth, innerHeight));
+</script>
+</body>
+</html>

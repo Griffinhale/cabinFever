@@ -1,0 +1,25 @@
+{
+  "name": "cabinfever",
+  "version": "0.1.0",
+  "description": "Paper marbling for the browser: press to drop pigment, drag a comb through it. Zero dependencies.",
+  "keywords": ["marbling", "generative-art", "canvas", "creative-coding", "simulation", "paper-marbling"],
+  "license": "MIT",
+  "author": "Griffin Hale",
+  "repository": { "type": "git", "url": "git+https://github.com/Griffinhale/cabinFever.git" },
+  "homepage": "https://github.com/Griffinhale/cabinFever#readme",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./substrates/grains": "./src/substrates/grains.js",
+    "./substrates/fluid": "./src/substrates/fluid.js"
+  },
+  "files": ["src", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test 'test/**/*.test.mjs'",
+    "serve": "node tools/serve.mjs",
+    "figures": "node tools/figures.mjs"
+  }
+}

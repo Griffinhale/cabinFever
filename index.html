@@ -3,46 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cabinFever — twelve marbling prototypes</title>
+<title>cabinfever — paper marbling for the browser</title>
 <style>
   :root {
-    --paper: #f1ebdd;
-    --paper-deep: #e7dfcd;
-    --ink: #3b332a;
-    --ink-soft: #6c6154;
-    --rule: #cdc0a8;
+    --paper: #f1ebdd; --paper-deep: #e7dfcd; --ink: #3b332a;
+    --ink-soft: #6c6154; --rule: #cdc0a8;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    padding: 3rem 1.5rem 5rem;
-    background: var(--paper);
-    color: var(--ink);
-    font: 16px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    margin: 0; padding: 3rem 1.5rem 5rem;
+    background: var(--paper); color: var(--ink);
+    font: 16px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  main { max-width: 1180px; margin: 0 auto; }
-  h1 { font-size: 1.6rem; margin: 0 0 .4rem; letter-spacing: -.01em; }
-  .lede { max-width: 62ch; color: var(--ink-soft); margin: 0 0 1.4rem; }
+  main { max-width: 940px; margin: 0 auto; }
+  h1 { font-size: 1.7rem; margin: 0 0 .5rem; letter-spacing: -.01em; }
+  .lede { max-width: 64ch; color: var(--ink-soft); margin: 0 0 2rem; }
+  figure { margin: 0 0 2.4rem; }
+  figure img { display: block; width: 100%; border: 1px solid var(--rule); }
+  figcaption { margin-top: .6rem; font-size: .85rem; color: var(--ink-soft); }
+  h2 { font-size: 1rem; margin: 2.8rem 0 .8rem; letter-spacing: .04em; }
+  pre {
+    background: var(--paper-deep); border: 1px solid var(--rule);
+    padding: .9rem 1.1rem; overflow-x: auto; font-size: .85rem; margin: 0 0 1.4rem;
+  }
+  .cta { display: flex; gap: .8rem; flex-wrap: wrap; margin: 0 0 2rem; }
+  .cta a {
+    display: inline-block; padding: .7rem 1.1rem; text-decoration: none;
+    border: 1px solid var(--rule); color: var(--ink); background: var(--paper-deep);
+  }
+  .cta a:hover { border-color: var(--ink); }
+  .cta a.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.6rem; }
+  .two h3 { font-size: .95rem; margin: 0 0 .4rem; }
+  .two p { margin: 0; font-size: .9rem; color: var(--ink-soft); }
   .scope {
-    max-width: 62ch; margin: 0 0 3rem; padding: .9rem 1.1rem;
-    border-left: 3px solid var(--rule); background: var(--paper-deep);
-    color: var(--ink-soft); font-size: .9rem;
+    max-width: 66ch; padding: .9rem 1.1rem; border-left: 3px solid var(--rule);
+    background: var(--paper-deep); color: var(--ink-soft); font-size: .9rem;
   }
   .scope strong { color: var(--ink); }
-  h2 { font-size: 1rem; margin: 3rem 0 .3rem; letter-spacing: .04em; text-transform: lowercase; }
-  h2 + p { margin: 0 0 1.5rem; color: var(--ink-soft); font-size: .9rem; max-width: 66ch; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.6rem; }
-  .card { display: block; text-decoration: none; color: inherit; }
-  .card img {
-    display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover;
-    border: 1px solid var(--rule); background: var(--paper-deep);
-    transition: border-color .15s ease;
-  }
-  .card:hover img, .card:focus-visible img { border-color: var(--ink); }
-  .card h3 { font-size: .95rem; margin: .7rem 0 .2rem; font-weight: 600; }
-  .card p { margin: 0; font-size: .82rem; color: var(--ink-soft); }
   footer {
-    margin-top: 4rem; padding-top: 1.4rem; border-top: 1px solid var(--rule);
+    margin-top: 3.5rem; padding-top: 1.4rem; border-top: 1px solid var(--rule);
     font-size: .85rem; color: var(--ink-soft);
   }
   footer a { color: var(--ink); }
@@ -53,107 +53,87 @@
 </head>
 <body>
 <main>
-  <h1>cabinFever</h1>
+  <h1>cabinfever</h1>
   <p class="lede">
-    Twelve prototypes of one interaction: press and hold on a sheet of paper to
-    drop pigment, watch it grow until it meets its neighbours, and drag a comb
-    through the result. Each one answers it with a different internal model.
+    Paper marbling for the browser. Press and hold to drop pigment, watch it
+    spread until it meets its neighbours, then drag a comb through it. No
+    dependencies, no build step, one canvas.
   </p>
 
+  <div class="cta">
+    <a class="primary" href="examples/playground/">Open the playground</a>
+    <a href="examples/minimal/">Minimal embed</a>
+    <a href="https://github.com/Griffinhale/cabinFever">Source on GitHub</a>
+  </div>
+
+  <figure>
+    <img src="docs/images/grains.png" alt="Nine pigment pools meeting along shared organic seams, with comb lanes pulled through the middle band">
+    <figcaption>Nine drops and two comb passes, using the <code>grains</code> substrate.</figcaption>
+  </figure>
+
+  <pre><code>import { marble } from 'cabinfever';
+
+const m = marble(document.querySelector('canvas'));
+m.run();</code></pre>
+
+  <h2>two ways to be pigment</h2>
+  <p class="lede">
+    The interesting part of marbling is not how a drop is drawn, it is what the
+    drop is made of — because that decides what happens when you drag a comb
+    through it. Swappable on a live composition.
+  </p>
+
+  <figure>
+    <img src="docs/images/substrates.png" alt="Left: grains, granular pigment with comb lanes pulled through every pool. Right: fluid, smooth continuous pigment where the comb has dragged one colour into a directional smear">
+  </figure>
+
+  <div class="two">
+    <div>
+      <h3>grains</h3>
+      <p>
+        A fixed number of mass-carrying points, scattered inside a pool the
+        moment it settles. Conservation is structural — count them before and
+        after a stroke and the number is the same. The comb shoulders them
+        aside, opening lanes and heaping ridges. Cost scales with pigment, and a
+        stroke combs every pool it crosses.
+      </p>
+    </div>
+    <div>
+      <h3>fluid</h3>
+      <p>
+        A continuous density carried on a velocity field. A tooth injects
+        velocity and advection carries density along it; convergence darkens,
+        divergence pales. The only one where a second pass drags and feathers
+        the first pass's marks. Cost scales with canvas area, and a stroke drags
+        one colour rather than crossing the tray.
+      </p>
+    </div>
+  </div>
+
+  <h2>four palettes</h2>
+  <figure>
+    <img src="docs/images/palettes.png" alt="The same composition rendered in four palettes: traditional marbling, bright playful, subdued, and monochrome ink">
+    <figcaption>
+      The same seed and the same gestures, four palettes. Pigments are
+      <code>base</code>, <code>rim</code>, and <code>wash</code> triples.
+    </figcaption>
+  </figure>
+
+  <h2>scope</h2>
   <p class="scope">
-    <strong>Scope.</strong> All twelve run. The weighted comparison that was
-    supposed to pick a winner has <strong>not been scored</strong>, so no
-    architecture is accepted and nothing has been promoted out of
-    <code>prototypes/</code>. These are research sketches, not a product.
+    <strong>This is a comb simulator, not a fluid solver.</strong> There is no
+    pressure-projection step, and no true displacement between pools — new
+    pigment cannot push its neighbour aside. It came out of a twelve-prototype
+    bake-off whose weighted rubric was never formally scored; two of those
+    twelve became these substrates, chosen by looking. Version 0.1.
   </p>
-
-  <h2>round one — six architectures</h2>
-  <p>
-    Six ways to represent pigment, built in parallel from a shared interaction
-    contract. Every thumbnail is the same nine drops at the same seed.
-  </p>
-  <div class="grid">
-    <a class="card" href="prototypes/marbling-radial-boundary/">
-      <img src="docs/images/marbling-radial-boundary.png" alt="Nine bounded pigment drops meeting along shared organic seams">
-      <h3>radial boundary</h3>
-      <p>Sampled boundary rays grow until they hit a neighbour. The control.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-raster-ownership/">
-      <img src="docs/images/marbling-raster-ownership.png" alt="Pigment regions built from a grid where each cell has one owner">
-      <h3>raster ownership</h3>
-      <p>One grid, one owner per cell. Hold duration is an area budget.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-shader-sdf/">
-      <img src="docs/images/marbling-shader-sdf.png" alt="Soft overlapping pigment fields drawn as an implicit distance field">
-      <h3>shader / SDF</h3>
-      <p>An implicit field evaluated per pixel. Highest visual ceiling.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-particle-displacement/">
-      <img src="docs/images/marbling-particle-displacement.png" alt="Rings of pigment particles pushed outward from each drop centre">
-      <h3>particle displacement</h3>
-      <p>Tracer particles pushed by pressure impulses. New paint moves old paint.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-metaball-pools/">
-      <img src="docs/images/marbling-metaball-pools.png" alt="Smooth merged pigment pools with comb marks through the middle">
-      <h3>metaball pools</h3>
-      <p>Summed implicit lobes. The prettiest growth, the worst comb.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-boundary-relaxation/">
-      <img src="docs/images/marbling-boundary-relaxation.png" alt="Grainy pigment territories with locally relaxed shared seams">
-      <h3>boundary relaxation</h3>
-      <p>Raster ownership, then let neighbouring seams negotiate locally.</p>
-    </a>
-  </div>
-
-  <h2>round two — six finite-density variants</h2>
-  <p>
-    Round one could not be combed: an implicit field has no material inside it to
-    move. These six hold the drop and growth behaviour fixed and vary only how
-    pigment is stored, so that raking conserves it — bunched pigment darkens,
-    stretched pigment pales.
-  </p>
-  <div class="grid">
-    <a class="card" href="prototypes/marbling-density-eulerian/">
-      <img src="docs/images/marbling-density-eulerian.png" alt="Pigment pools with density smeared along the rake path">
-      <h3>density · eulerian</h3>
-      <p>A density value per cell. Teeth subtract, and deposit downstream.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-density-particles/">
-      <img src="docs/images/marbling-density-particles.png" alt="Grainy pigment pools built from finite splatted particles">
-      <h3>density · particles</h3>
-      <p>A finite cloud of particles, splatted. Clusters become veins.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-density-hybrid/">
-      <img src="docs/images/marbling-density-hybrid.png" alt="Metaball pools with a conservative density overlay showing comb lanes">
-      <h3>density · hybrid</h3>
-      <p>The round-one field plus a density overlay. The smallest change.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-density-fluid/">
-      <img src="docs/images/marbling-density-fluid.png" alt="Pigment pools with faint pale lanes left by a comb">
-      <h3>density · fluid</h3>
-      <p>Density and velocity grids, advected. Passes drag through passes.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-density-voronoi/">
-      <img src="docs/images/marbling-density-voronoi.png" alt="Pigment reconstructed from many seed points carrying mass">
-      <h3>density · voronoi</h3>
-      <p>Seed points carrying mass. The comb moves seeds, so mass is conserved.</p>
-    </a>
-    <a class="card" href="prototypes/marbling-density-sdf/">
-      <img src="docs/images/marbling-density-sdf.png" alt="Pigment pools with striped interiors warped by a comb">
-      <h3>density · SDF</h3>
-      <p>Material coordinates per cell. The comb warps material space itself.</p>
-    </a>
-  </div>
 
   <footer>
-    Each thumbnail links to a self-contained prototype — one HTML file, p5.js from
-    a CDN, no build step. Press and hold to drop pigment, <kbd>P</kbd> to cycle
-    the palette, <kbd>R</kbd> to reset; where a toolbar is present, shift-drag
-    combs. The figures are regenerated by
-    <code>node tools/figures.mjs</code>. See
-    <a href="README.md">README.md</a>,
-    <a href="docs/comparison.md">docs/comparison.md</a>, and
-    <a href="prototypes/README.md">prototypes/README.md</a>.
+    <a href="README.md">README</a> ·
+    <a href="docs/prototypes.md">how twelve prototypes became two substrates</a> ·
+    <a href="docs/design-spec.md">design spec</a> ·
+    <a href="docs/images/README.md">where the images come from</a> ·
+    MIT licensed.
   </footer>
 </main>
 </body>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>cabinfever — playground</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #f1ebdd;
+    touch-action: none; overscroll-behavior: none; user-select: none;
+  }
+  canvas { display: block; touch-action: none; }
+  #bar {
+    position: fixed; left: 50%; top: 10px; z-index: 20;
+    display: flex; gap: 6px; padding: 6px;
+    border: 1px solid rgba(75, 55, 38, 0.20); border-radius: 999px;
+    background: rgba(246, 236, 215, 0.82);
+    box-shadow: 0 8px 28px rgba(48, 35, 22, 0.12);
+    backdrop-filter: blur(8px);
+    transform: translateX(-50%);
+  }
+  button {
+    appearance: none; border: 1px solid rgba(65, 46, 31, 0.18); border-radius: 999px;
+    background: rgba(255, 250, 238, 0.66); color: rgba(45, 35, 25, 0.72);
+    font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.03em; padding: 8px 11px; min-width: 54px; cursor: pointer;
+  }
+  button.on {
+    background: rgba(47, 36, 24, 0.82); border-color: rgba(47, 36, 24, 0.26);
+    color: rgba(255, 248, 232, 0.94);
+  }
+  #hint {
+    position: fixed; left: 10px; bottom: 8px; z-index: 10;
+    color: rgba(45, 35, 25, 0.46); pointer-events: none;
+    font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+</style>
+</head>
+<body>
+<canvas id="paper"></canvas>
+<div id="bar">
+  <button id="drop" class="on">drop</button>
+  <button id="rake">rake</button>
+  <button id="substrate">grains</button>
+  <button id="palette">palette</button>
+  <button id="reset">reset</button>
+</div>
+<div id="hint"></div>
+
+<script type="module">
+  import { marble, grains, fluid, palettes } from '../../src/index.js';
+
+  const canvas = document.getElementById('paper');
+  const hint = document.getElementById('hint');
+  const fit = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+  fit();
+
+  const substrates = [
+    { name: 'grains', make: () => grains(), blurb: 'finite grains · comb bunches and thins them' },
+    { name: 'fluid', make: () => fluid(), blurb: 'advected density · comb leaves tines that later passes drag' },
+  ];
+  let substrateIndex = 0;
+  let paletteIndex = 0;
+  let tool = 'drop';
+
+  const m = marble(canvas, {
+    substrate: substrates[0].make(),
+    palette: palettes[0],
+    seed: Math.floor(Math.random() * 1e6),
+  });
+  m.run();
+
+  // --- input. Deliberately hand-wired rather than using attachPointer, to show
+  // what a host with its own tool state does.
+  const at = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  let raking = false;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    const [x, y] = at(e);
+    raking = tool === 'rake' || e.shiftKey;
+    if (raking) m.rakeStart(x, y); else m.pressStart(x, y);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const [x, y] = at(e);
+    if (raking) m.rakeMove(x, y); else m.pressMove(x, y);
+  });
+  const release = () => {
+    if (raking) m.rakeEnd(); else m.pressEnd();
+    raking = false;
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+
+  addEventListener('keydown', (e) => {
+    if (e.key === 'p' || e.key === 'P') cyclePalette();
+    if (e.key === 's' || e.key === 'S') cycleSubstrate();
+    if (e.key === 'r' || e.key === 'R' || e.key === 'Escape') m.reset();
+  });
+  addEventListener('resize', () => { fit(); m.resize(canvas.width, canvas.height); });
+
+  // --- toolbar
+  const $ = (id) => document.getElementById(id);
+  const setTool = (next) => {
+    tool = next;
+    $('drop').classList.toggle('on', tool === 'drop');
+    $('rake').classList.toggle('on', tool === 'rake');
+    updateHint();
+  };
+  const cyclePalette = () => {
+    paletteIndex = (paletteIndex + 1) % palettes.length;
+    m.setPalette(palettes[paletteIndex]);
+    updateHint();
+  };
+  const cycleSubstrate = () => {
+    substrateIndex = (substrateIndex + 1) % substrates.length;
+    // Swapping is live: the composition stays, the material model underneath
+    // it changes, and the same pigment combs differently afterward.
+    m.setSubstrate(substrates[substrateIndex].make());
+    $('substrate').textContent = substrates[substrateIndex].name;
+    updateHint();
+  };
+  function updateHint() {
+    const s = substrates[substrateIndex];
+    hint.textContent =
+      `${tool} · ${s.name}: ${s.blurb} · hold longer for more paint · shift-drag combs · S substrate · P palette · R reset · ${palettes[paletteIndex].name}`;
+  }
+
+  $('drop').addEventListener('click', () => setTool('drop'));
+  $('rake').addEventListener('click', () => setTool('rake'));
+  $('substrate').addEventListener('click', cycleSubstrate);
+  $('palette').addEventListener('click', cyclePalette);
+  $('reset').addEventListener('click', () => m.reset());
+  updateHint();
+</script>
+</body>
+</html>
