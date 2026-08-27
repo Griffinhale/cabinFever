@@ -150,6 +150,21 @@ export class Marbling {
     if (Math.sqrt(dx * dx + dy * dy) > this.press.tapMoveTolerance) p.moved = true;
   }
 
+  /**
+   * Abandon the press in progress without placing anything.
+   *
+   * Hosts that decide between dropping and combing from what the pointer does
+   * — a tap drops, a drag combs — need this: by the time the drag is obvious,
+   * a press is already open, and ending it would leave an unwanted pool behind.
+   */
+  cancelPress() {
+    if (!this.activePress) return false;
+    this.activePress = null;
+    if (this.lastPreviewRect) this.grid.markDirty(this.lastPreviewRect);
+    this.lastPreviewRect = null;
+    return true;
+  }
+
   /** Finish a press. A short still press scatters; anything longer is a pool. */
   pressEnd() {
     const p = this.activePress;

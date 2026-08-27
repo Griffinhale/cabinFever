@@ -241,3 +241,13 @@ test('palettes all define usable pigments', () => {
     }
   }
 });
+
+test('a press can be abandoned without leaving pigment behind', () => {
+  const { m } = makeMarbling();
+  m.pressStart(200, 160);
+  m.step(900);
+  assert.equal(m.cancelPress(), true);
+  m.pressEnd();
+  assert.equal(m.pools.length, 0, 'a cancelled press still placed a pool');
+  assert.equal(m.cancelPress(), false, 'cancelling twice should report nothing to cancel');
+});
