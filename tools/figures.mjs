@@ -303,7 +303,7 @@ async function main() {
     await bidi.send('browsingContext.setViewport', { context, viewport: VIEW, devicePixelRatio: 1 });
     await bidi.send('script.addPreloadScript', { functionDeclaration: PRELOAD });
     const webgl = await webglAvailable(bidi, context);
-    if (!webgl) {
+    if (!webgl && wanted.some((p) => p.dir === 'marbling-shader-sdf')) {
       console.warn('  ! no WebGL in this browser: marbling-shader-sdf will be captured');
       console.warn('    on its 2D fallback path, not the shader path. Noted in manifest.json.');
     }
