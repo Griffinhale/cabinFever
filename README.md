@@ -111,7 +111,7 @@ a mixed set is worse than none, because they stop being a comparison.
 - The six candidate architectures in full, and the unscored rubric: [`docs/architecture-options.md`](docs/architecture-options.md)
 - Where the images come from, and how reproducible they are: [`docs/images/README.md`](docs/images/README.md)
 - How any of this was decided — plans, review notes, adversarial panels: [`docs/process/README.md`](docs/process/README.md)
-- How to run and read a single prototype: its own README, e.g. [`prototypes/marbling-density-fluid/README.md`](prototypes/marbling-density-fluid/README.md)
+- What each prototype directory contains, and how to run one: [`prototypes/README.md`](prototypes/README.md)
 
 ## License
 
