@@ -55,9 +55,9 @@
 <main>
   <h1>cabinfever</h1>
   <p class="lede">
-    Paper marbling for the browser. Press and hold to drop pigment, watch it
-    spread until it meets its neighbours, then drag a comb through it. No
-    dependencies, no build step, one canvas.
+    Paper marbling for the browser. Drop pigment onto a floating film, comb it,
+    and get the patterns that have been on book endpapers since the seventeenth
+    century. No dependencies, no build step, one canvas.
   </p>
 
   <div class="cta">
@@ -67,8 +67,11 @@
   </div>
 
   <figure>
-    <img src="docs/images/grains.png" alt="Nine pigment pools meeting along shared organic seams, with comb lanes pulled through the middle band">
-    <figcaption>Nine drops and two comb passes, using the <code>grains</code> substrate.</figcaption>
+    <img src="docs/images/sequence.png" alt="The four traditional patterns: battal, gel-git, nonpareil and feather, each built from the one before it">
+    <figcaption>
+      Each pattern is the one before it plus a single pass of a tool &mdash;
+      exactly how it works in a tray.
+    </figcaption>
   </figure>
 
   <pre><code>import { marble } from 'cabinfever';
@@ -76,43 +79,57 @@
 const m = marble(document.querySelector('canvas'));
 m.run();</code></pre>
 
-  <h2>two ways to be pigment</h2>
+  <h2>ink displaces ink</h2>
   <p class="lede">
-    The interesting part of marbling is not how a drop is drawn, it is what the
-    drop is made of — because that decides what happens when you drag a comb
-    through it. Swappable on a live composition.
+    Pigment floats on a thickened size and each colour is cut with ox gall, a
+    surfactant. A new drop spreads, and because the film cannot compress,
+    spreading means shoving every earlier colour outward. Drop into an existing
+    drop and it does not cover it &mdash; it squeezes it into a ring.
   </p>
 
   <figure>
-    <img src="docs/images/substrates.png" alt="Left: grains, granular pigment with comb lanes pulled through every pool. Right: fluid, smooth continuous pigment where the comb has dragged one colour into a directional smear">
+    <img src="docs/images/stone.png" alt="Battal: nothing but drops, each compressing its predecessors into nested rings">
+    <figcaption>
+      <code>battal</code>, the stone ground &mdash; nothing but drops. The nested
+      rings are not drawn; they are what happens when later ink pushes earlier
+      ink aside and nothing is allowed to compress.
+    </figcaption>
   </figure>
 
   <div class="two">
     <div>
-      <h3>grains</h3>
+      <h3>area-preserving maps</h3>
       <p>
-        A fixed number of mass-carrying points, scattered inside a pool the
-        moment it settles. Conservation is structural — count them before and
-        after a stroke and the number is the same. The comb shoulders them
-        aside, opening lanes and heaping ridges. Cost scales with pigment, and a
-        stroke combs every pool it crosses.
+        Every tool is a map of the plane with Jacobian 1, applied to every
+        boundary at once. A disc of radius r at C sends each point to
+        <code>C + (P−C)·√(1 + r²/‖P−C‖²)</code>; a comb tooth is a shear. Area is
+        conserved exactly rather than approximately, and there is no timestep to
+        get wrong.
       </p>
     </div>
     <div>
-      <h3>fluid</h3>
+      <h3>boundaries, not fields</h3>
       <p>
-        A continuous density carried on a velocity field. A tooth injects
-        velocity and advection carries density along it; convergence darkens,
-        divergence pales. The only one where a second pass drags and feathers
-        the first pass's marks. Cost scales with canvas area, and a stroke drags
-        one colour rather than crossing the tray.
+        Pigment is stored as polygon boundaries, so a filament pulled to a hair
+        stays a hair however hard it is stretched. That is why the comb patterns
+        hold up, and why this is cheaper than the sampled grid it replaced.
       </p>
     </div>
   </div>
 
+  <h2>pigment, not vector art</h2>
+  <figure>
+    <img src="docs/images/texture.png" alt="The same nonpareil pattern with the texture pass off and on">
+    <figcaption>
+      A per-pixel pass over the finished fills adds grain, a darker rim along
+      every boundary, and a wet rather than a cut edge. A fragment shader in all
+      but name, run on the CPU so it needs no WebGL.
+    </figcaption>
+  </figure>
+
   <h2>four palettes</h2>
   <figure>
-    <img src="docs/images/palettes.png" alt="The same composition rendered in four palettes: traditional marbling, bright playful, subdued, and monochrome ink">
+    <img src="docs/images/palettes.png" alt="The same feather pattern rendered in four palettes: traditional marbling, bright playful, subdued, and monochrome ink">
     <figcaption>
       The same seed and the same gestures, four palettes. Pigments are
       <code>base</code>, <code>rim</code>, and <code>wash</code> triples.
@@ -121,16 +138,17 @@ m.run();</code></pre>
 
   <h2>scope</h2>
   <p class="scope">
-    <strong>This is a comb simulator, not a fluid solver.</strong> There is no
-    pressure-projection step, and no true displacement between pools — new
-    pigment cannot push its neighbour aside. It came out of a twelve-prototype
-    bake-off whose weighted rubric was never formally scored; two of those
-    twelve became these substrates, chosen by looking. Version 0.1.
+    <strong>This is closed-form geometry, not a fluid solver.</strong> No
+    velocity field, no timestepped physics — just the maps an incompressible
+    floating film obeys. Colour never mixes, because pigment in a tray displaces
+    rather than blends, and paper is never laid down, so there is no lifting
+    step. Version 0.1, and the second engine: the first modelled pigment as blobs
+    that stopped at each other and could not displace at all.
   </p>
 
   <footer>
     <a href="README.md">README</a> ·
-    <a href="docs/prototypes.md">how twelve prototypes became two substrates</a> ·
+    <a href="docs/prototypes.md">how twelve prototypes became two substrates, and then neither</a> ·
     <a href="docs/design-spec.md">design spec</a> ·
     <a href="docs/images/README.md">where the images come from</a> ·
     MIT licensed.

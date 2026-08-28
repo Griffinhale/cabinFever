@@ -1,67 +1,51 @@
-// A canvas just real enough to run the engine in Node.
+// A canvas just real enough to construct the engine in Node.
 //
-// The renderer only needs createImageData and putImageData; the press preview
-// needs a handful of path calls. Stubbing that is far cheaper than pulling in a
-// native canvas binding, and it means the simulation is testable with no
-// dependencies at all — which is the same reason the library does its own
-// compositing rather than issuing draw calls.
+// The model — drops, area-preserving maps, boundary resampling — is pure
+// arithmetic and is what these tests are for. Rasterising polygons is a real
+// 2D context's job and is not worth reimplementing here, so the stub records
+// the paths it is given rather than filling them. The rendered image is checked
+// in a browser instead, by tools/figures.mjs.
 
 export function createStubCanvas(width, height) {
-  const surface = new Uint8ClampedArray(width * height * 4);
   const ctx = {
-    calls: { putImageData: 0, stroke: 0 },
-    createImageData(w, h) {
-      return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
-    },
-    putImageData(image, dx, dy, sx = 0, sy = 0, sw = image.width, sh = image.height) {
-      ctx.calls.putImageData++;
-      for (let y = sy; y < sy + sh; y++) {
-        for (let x = sx; x < sx + sw; x++) {
-          const from = (x + y * image.width) * 4;
-          const to = (x + dx + (y + dy) * width) * 4;
-          surface[to] = image.data[from];
-          surface[to + 1] = image.data[from + 1];
-          surface[to + 2] = image.data[from + 2];
-          surface[to + 3] = image.data[from + 3];
-        }
-      }
-    },
-    save() {},
-    restore() {},
-    beginPath() {},
-    arc() {},
-    stroke() {
-      ctx.calls.stroke++;
-    },
-    set strokeStyle(_v) {},
-    set lineWidth(_v) {},
+    paths: [],
+    current: null,
+    fills: 0,
+    strokes: 0,
+    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+    getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData() {},
+    clearRect() {},
+    fillRect() {},
+    beginPath() { ctx.current = []; ctx.paths.push(ctx.current); },
+    moveTo(x, y) { ctx.current?.push([x, y]); },
+    lineTo(x, y) { ctx.current?.push([x, y]); },
+    closePath() {},
+    fill() { ctx.fills++; },
+    stroke() { ctx.strokes++; },
+    save() {}, restore() {},
+    set fillStyle(_v) {}, set strokeStyle(_v) {},
+    set lineWidth(_v) {}, set lineJoin(_v) {}, set lineCap(_v) {},
   };
-  return {
-    width,
-    height,
-    surface,
-    getContext: () => ctx,
-  };
+  return { width, height, getContext: () => ctx, __ctx: ctx };
 }
 
-/** FNV-1a over the painted surface, for comparing two runs. */
-export function surfaceHash(canvas) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < canvas.surface.length; i++) {
-    h ^= canvas.surface[i];
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
+/** Stand in for document.createElement('canvas') inside the renderer. */
+export function installCanvasFactory() {
+  if (typeof globalThis.document !== 'undefined') return () => {};
+  globalThis.document = {
+    createElement: () => createStubCanvas(1, 1),
+  };
+  return () => { delete globalThis.document; };
 }
 
-/** Fraction of pixels that differ from the paper background. */
-export function inkedFraction(canvas) {
-  let inked = 0;
-  const total = canvas.surface.length / 4;
-  // Paper is light; pigment is not. A crude but stable measure of coverage.
-  for (let i = 0; i < canvas.surface.length; i += 4) {
-    const lum = canvas.surface[i] * 0.299 + canvas.surface[i + 1] * 0.587 + canvas.surface[i + 2] * 0.114;
-    if (lum < 200) inked++;
+/** Total area of a closed polygon, via the shoelace formula. */
+export function polygonArea(pts) {
+  let a = 0;
+  const n = pts.length / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    a += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1];
   }
-  return inked / total;
+  return Math.abs(a) / 2;
 }

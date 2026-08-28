@@ -13,7 +13,7 @@
   canvas { display: block; touch-action: none; }
   #bar {
     position: fixed; left: 50%; top: 10px; z-index: 20;
-    display: flex; gap: 6px; padding: 6px;
+    display: flex; gap: 6px; padding: 6px; flex-wrap: wrap; justify-content: center;
     border: 1px solid rgba(75, 55, 38, 0.20); border-radius: 999px;
     background: rgba(246, 236, 215, 0.82);
     box-shadow: 0 8px 28px rgba(48, 35, 22, 0.12);
@@ -21,121 +21,129 @@
     transform: translateX(-50%);
   }
   button {
-    appearance: none; border: 1px solid rgba(65, 46, 31, 0.18); border-radius: 999px;
+    appearance: none; white-space: nowrap; border: 1px solid rgba(65, 46, 31, 0.18); border-radius: 999px;
     background: rgba(255, 250, 238, 0.66); color: rgba(45, 35, 25, 0.72);
     font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    letter-spacing: 0.03em; padding: 8px 11px; min-width: 54px; cursor: pointer;
+    letter-spacing: 0.03em; padding: 8px 10px; cursor: pointer;
   }
-  button.on {
-    background: rgba(47, 36, 24, 0.82); border-color: rgba(47, 36, 24, 0.26);
-    color: rgba(255, 248, 232, 0.94);
-  }
+  button:hover { border-color: rgba(47, 36, 24, 0.5); }
   #hint {
     position: fixed; left: 10px; bottom: 8px; z-index: 10;
-    color: rgba(45, 35, 25, 0.46); pointer-events: none;
-    font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: rgba(45, 35, 25, 0.5); pointer-events: none;
+    font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 </style>
 </head>
 <body>
 <canvas id="paper"></canvas>
 <div id="bar">
-  <button id="drop" class="on">drop</button>
-  <button id="rake">rake</button>
-  <button id="substrate">grains</button>
+  <button id="stone">stone</button>
+  <button id="gelgit">gel-git</button>
+  <button id="nonpareil">nonpareil</button>
+  <button id="feather">feather</button>
+  <button id="curl">curl</button>
   <button id="palette">palette</button>
+  <button id="texture">texture: on</button>
   <button id="reset">reset</button>
 </div>
 <div id="hint"></div>
 
 <script type="module">
-  import { marble, grains, fluid, palettes } from '../../src/index.js';
+  import { marble, palettes, patterns } from '../../src/index.js';
 
   const canvas = document.getElementById('paper');
   const hint = document.getElementById('hint');
   const fit = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
   fit();
 
-  const substrates = [
-    { name: 'grains', make: () => grains(), blurb: 'finite grains · comb bunches and thins them' },
-    { name: 'fluid', make: () => fluid(), blurb: 'advected density · comb leaves tines that later passes drag' },
-  ];
-  let substrateIndex = 0;
   let paletteIndex = 0;
-  let tool = 'drop';
-
-  const m = marble(canvas, {
-    substrate: substrates[0].make(),
-    palette: palettes[0],
-    seed: Math.floor(Math.random() * 1e6),
-  });
+  let textured = true;
+  const m = marble(canvas, { palette: palettes[0], seed: Math.floor(Math.random() * 1e6) });
   m.run();
 
-  // --- input. Deliberately hand-wired rather than using attachPointer, to show
-  // what a host with its own tool state does.
+  // --- input: tap or hold drops pigment, drag combs. Hand-wired rather than
+  // using attachPointer, to show what a host with its own toolbar does.
   const at = (e) => {
     const r = canvas.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    return [((e.clientX - r.left) / r.width) * canvas.width, ((e.clientY - r.top) / r.height) * canvas.height];
   };
-  let raking = false;
+  let pointerId = null;
+  let mode = null;
+  let start = [0, 0];
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (pointerId !== null) return;
+    pointerId = e.pointerId;
     canvas.setPointerCapture(e.pointerId);
-    const [x, y] = at(e);
-    raking = tool === 'rake' || e.shiftKey;
-    if (raking) m.rakeStart(x, y); else m.pressStart(x, y);
+    start = at(e);
+    mode = 'press';
+    m.pressStart(start[0], start[1]);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pointerId) return;
     const [x, y] = at(e);
-    if (raking) m.rakeMove(x, y); else m.pressMove(x, y);
+    if (mode === 'press' && Math.hypot(x - start[0], y - start[1]) > 6) {
+      m.cancelPress();
+      m.rakeStart(start[0], start[1]);
+      mode = 'rake';
+    }
+    if (mode === 'rake') m.rakeMove(x, y);
+    else if (mode === 'press') m.pressMove(x, y);
   });
-  const release = () => {
-    if (raking) m.rakeEnd(); else m.pressEnd();
-    raking = false;
+  const release = (e) => {
+    if (e.pointerId !== pointerId) return;
+    if (mode === 'rake') m.rakeEnd(); else m.pressEnd();
+    mode = null;
+    pointerId = null;
   };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
 
   addEventListener('keydown', (e) => {
     if (e.key === 'p' || e.key === 'P') cyclePalette();
-    if (e.key === 's' || e.key === 'S') cycleSubstrate();
-    if (e.key === 'r' || e.key === 'R' || e.key === 'Escape') m.reset();
+    if (e.key === 'r' || e.key === 'R' || e.key === 'Escape') { m.reset(); say('cleared'); }
   });
   addEventListener('resize', () => { fit(); m.resize(canvas.width, canvas.height); });
 
-  // --- toolbar
+  // --- toolbar. The patterns are the traditional sequence: each one is the
+  // previous plus a tool pass, so they compose exactly the way they do in a tray.
   const $ = (id) => document.getElementById(id);
-  const setTool = (next) => {
-    tool = next;
-    $('drop').classList.toggle('on', tool === 'drop');
-    $('rake').classList.toggle('on', tool === 'rake');
-    updateHint();
+  const ensureGround = () => {
+    if (m.surface.drops.length === 0) patterns.stone(m.surface, m.palette, { seed: Math.floor(Math.random() * 1e6) });
   };
-  const cyclePalette = () => {
+  const after = (label) => { m.render(true); say(label); };
+
+  $('stone').addEventListener('click', () => {
+    m.reset();
+    patterns.stone(m.surface, m.palette, { seed: Math.floor(Math.random() * 1e6) });
+    after('battal — drops only. Each one squeezes the last into a ring.');
+  });
+  $('gelgit').addEventListener('click', () => { ensureGround(); patterns.gelGit(m.surface); after('gel-git — a needle drawn down, then up, working across.'); });
+  $('nonpareil').addEventListener('click', () => { ensureGround(); patterns.nonpareil(m.surface); after('nonpareil — one fine comb straight across.'); });
+  $('feather').addEventListener('click', () => { ensureGround(); patterns.feather(m.surface); after('feather — nonpareil, then a wide comb at right angles.'); });
+  $('curl').addEventListener('click', () => { ensureGround(); patterns.frenchCurl(m.surface); after('french curl — nonpareil, then a grid of vortices.'); });
+  $('palette').addEventListener('click', cyclePalette);
+  $('reset').addEventListener('click', () => { m.reset(); say('cleared'); });
+  $('texture').addEventListener('click', () => {
+    textured = !textured;
+    m.setTexture(textured
+      ? { granulation: 0.5, wash: 0.35, edge: 0.7, softness: 1.1 }
+      : { granulation: 0, wash: 0, edge: 0, softness: 0 });
+    $('texture').textContent = `texture: ${textured ? 'on' : 'off'}`;
+    m.render(true);
+    say(textured ? 'texture on — grain, wet edges, softened boundaries' : 'texture off — flat fills, exact geometry');
+  });
+
+  function cyclePalette() {
     paletteIndex = (paletteIndex + 1) % palettes.length;
     m.setPalette(palettes[paletteIndex]);
-    updateHint();
-  };
-  const cycleSubstrate = () => {
-    substrateIndex = (substrateIndex + 1) % substrates.length;
-    // Swapping is live: the composition stays, the material model underneath
-    // it changes, and the same pigment combs differently afterward.
-    m.setSubstrate(substrates[substrateIndex].make());
-    $('substrate').textContent = substrates[substrateIndex].name;
-    updateHint();
-  };
-  function updateHint() {
-    const s = substrates[substrateIndex];
-    hint.textContent =
-      `${tool} · ${s.name}: ${s.blurb} · hold longer for more paint · shift-drag combs · S substrate · P palette · R reset · ${palettes[paletteIndex].name}`;
+    m.render(true);
+    say(palettes[paletteIndex].name);
   }
-
-  $('drop').addEventListener('click', () => setTool('drop'));
-  $('rake').addEventListener('click', () => setTool('rake'));
-  $('substrate').addEventListener('click', cycleSubstrate);
-  $('palette').addEventListener('click', cyclePalette);
-  $('reset').addEventListener('click', () => m.reset());
-  updateHint();
+  function say(what) {
+    hint.textContent = `${what} · hold to drop, drag to comb · P palette · R reset`;
+  }
+  say('a stone ground is drops only — try one, then comb it');
 </script>
 </body>
 </html>

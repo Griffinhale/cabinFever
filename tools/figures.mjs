@@ -32,19 +32,25 @@ const VIEW = { width: 1280, height: 800 };
 
 /** Every figure the README uses, and the capture-page query that makes it. */
 const FIGURES = [
-  { name: 'grains', query: { substrate: 'grains' }, caption: 'grains' },
-  { name: 'fluid', query: { substrate: 'fluid' }, caption: 'fluid' },
-  { name: 'grains-uncombed', query: { substrate: 'grains', rake: '0' }, caption: 'before the comb' },
-  { name: 'palette-traditional', query: { substrate: 'grains', palette: '0' }, caption: 'traditional marbling' },
-  { name: 'palette-bright', query: { substrate: 'grains', palette: '1' }, caption: 'bright playful' },
-  { name: 'palette-subdued', query: { substrate: 'grains', palette: '2' }, caption: 'subdued' },
-  { name: 'palette-ink', query: { substrate: 'grains', palette: '3' }, caption: 'monochrome ink' },
+  { name: 'stone', query: { script: 'stone' }, caption: 'battal (stone)' },
+  { name: 'gelgit', query: { script: 'gelgit' }, caption: 'gel-git' },
+  { name: 'nonpareil', query: { script: 'nonpareil' }, caption: 'nonpareil' },
+  { name: 'feather', query: { script: 'feather' }, caption: 'feather' },
+  { name: 'curl', query: { script: 'curl' }, caption: 'french curl' },
+  { name: 'gestures', query: { script: 'gestures' }, caption: 'drops and one comb stroke' },
+  { name: 'texture-off', query: { script: 'nonpareil', texture: '0' }, caption: 'flat fills' },
+  { name: 'texture-on', query: { script: 'nonpareil' }, caption: 'with the texture pass' },
+  { name: 'palette-bright', query: { script: 'feather', palette: '1' }, caption: 'bright playful' },
+  { name: 'palette-subdued', query: { script: 'feather', palette: '2' }, caption: 'subdued' },
+  { name: 'palette-ink', query: { script: 'feather', palette: '3' }, caption: 'monochrome ink' },
 ];
 
-/** Figures that make up the two-up substrate comparison in the README. */
-const COMPARISON = ['grains', 'fluid'];
-/** Figures that make up the palette strip. */
-const PALETTE_SHEET = ['palette-traditional', 'palette-bright', 'palette-subdued', 'palette-ink'];
+/** The traditional sequence: each pattern is the one before it, plus a tool. */
+const SEQUENCE = ['stone', 'gelgit', 'nonpareil', 'feather'];
+/** What the per-pixel texture pass contributes, side by side. */
+const TEXTURE_SHEET = ['texture-off', 'texture-on'];
+/** The palette strip. */
+const PALETTE_SHEET = ['feather', 'palette-bright', 'palette-subdued', 'palette-ink'];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -176,10 +182,11 @@ async function capture(figure, bidi, context) {
     throw new Error(`${figure.name}: capture page never became ready`);
   }
 
+  const stats = await evaluate(bidi, context, 'JSON.stringify(window.__figureStats || {})');
   const { data } = await bidi.send('browsingContext.captureScreenshot', { context });
   const file = path.join(OUT, `${figure.name}.png`);
   await writeFile(file, Buffer.from(data, 'base64'));
-  return file;
+  return { file, stats: JSON.parse(stats || '{}') };
 }
 
 /**
@@ -234,15 +241,22 @@ async function main() {
     await bidi.send('browsingContext.setViewport', { context, viewport: VIEW, devicePixelRatio: 1 });
 
     const files = [];
+    const stats = {};
     for (const figure of wanted) {
-      process.stdout.write(`  ${figure.name} ... `);
-      files.push(await capture(figure, bidi, context));
-      console.log('ok');
+      process.stdout.write(`  ${figure.name.padEnd(16)} `);
+      const result = await capture(figure, bidi, context);
+      files.push(result.file);
+      stats[figure.name] = result.stats;
+      const s = result.stats;
+      console.log(`${s.drops} drops · ${s.vertices} verts · ${s.buildMs}ms build · ${s.renderMs}ms render`);
     }
 
     if (!filter.length) {
-      process.stdout.write('  substrates sheet ... ');
-      await contactSheet(bidi, context, COMPARISON, 'substrates', 2);
+      process.stdout.write('  sequence sheet ... ');
+      await contactSheet(bidi, context, SEQUENCE, 'sequence', 2);
+      console.log('ok');
+      process.stdout.write('  texture sheet ... ');
+      await contactSheet(bidi, context, TEXTURE_SHEET, 'texture', 2);
       console.log('ok');
       process.stdout.write('  palettes sheet ... ');
       await contactSheet(bidi, context, PALETTE_SHEET, 'palettes', 2);
@@ -257,6 +271,7 @@ async function main() {
             viewport: VIEW,
             browser,
             figures: files.map((f) => path.basename(f)),
+            stats,
           },
           null,
           2,

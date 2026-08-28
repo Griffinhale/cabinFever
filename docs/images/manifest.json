@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-08-27",
+  "generatedAt": "2026-08-28",
   "seed": 20260508,
   "viewport": {
     "width": 1280,
@@ -7,12 +7,84 @@
   },
   "browser": "firefox 152.0.5",
   "figures": [
-    "grains.png",
-    "fluid.png",
-    "grains-uncombed.png",
-    "palette-traditional.png",
+    "stone.png",
+    "gelgit.png",
+    "nonpareil.png",
+    "feather.png",
+    "curl.png",
+    "gestures.png",
+    "texture-off.png",
+    "texture-on.png",
     "palette-bright.png",
     "palette-subdued.png",
     "palette-ink.png"
-  ]
+  ],
+  "stats": {
+    "stone": {
+      "drops": 246,
+      "vertices": 23616,
+      "buildMs": 15,
+      "renderMs": 172
+    },
+    "gelgit": {
+      "drops": 246,
+      "vertices": 81793,
+      "buildMs": 53,
+      "renderMs": 193
+    },
+    "nonpareil": {
+      "drops": 246,
+      "vertices": 260290,
+      "buildMs": 274,
+      "renderMs": 523
+    },
+    "feather": {
+      "drops": 246,
+      "vertices": 411956,
+      "buildMs": 480,
+      "renderMs": 735
+    },
+    "curl": {
+      "drops": 246,
+      "vertices": 390130,
+      "buildMs": 444,
+      "renderMs": 347
+    },
+    "gestures": {
+      "drops": 133,
+      "vertices": 45759,
+      "buildMs": 3774,
+      "renderMs": 171
+    },
+    "texture-off": {
+      "drops": 246,
+      "vertices": 260290,
+      "buildMs": 134,
+      "renderMs": 83
+    },
+    "texture-on": {
+      "drops": 246,
+      "vertices": 260290,
+      "buildMs": 133,
+      "renderMs": 279
+    },
+    "palette-bright": {
+      "drops": 246,
+      "vertices": 411956,
+      "buildMs": 323,
+      "renderMs": 412
+    },
+    "palette-subdued": {
+      "drops": 246,
+      "vertices": 411956,
+      "buildMs": 254,
+      "renderMs": 416
+    },
+    "palette-ink": {
+      "drops": 246,
+      "vertices": 411956,
+      "buildMs": 258,
+      "renderMs": 438
+    }
+  }
 }

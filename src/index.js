@@ -1,26 +1,25 @@
 // cabinfever — paper marbling for the browser.
 //
-//   import { marble, grains, fluid, palettes } from 'cabinfever';
+//   import { marble, attachPointer } from 'cabinfever';
 //
-//   const m = marble(document.querySelector('canvas'), {
-//     substrate: grains(),
-//     palette: palettes[0],
-//     seed: 20260508,
-//   });
-//   m.run();                       // requestAnimationFrame loop
-//   m.pressStart(x, y);            // feed it your own pointer events
+//   const m = marble(document.querySelector('canvas'));
+//   attachPointer(m);
+//   m.run();
 //
-// See `attachPointer` below if you would rather not wire pointers yourself.
+// Pigment floats on a size as a film that neither compresses nor mixes, so
+// every tool here is an area-preserving map of the plane: dropping colour pushes
+// what is already floating outward into rings, and a comb shears the whole
+// surface at once. See src/model/ops.js for the maps themselves.
 
 export { Marbling } from './marbling.js';
-export { grains } from './substrates/grains.js';
-export { fluid } from './substrates/fluid.js';
+export { Surface } from './model/surface.js';
 export { palettes, paletteByName } from './core/palettes.js';
+export { patterns, stone, gelGit, nonpareil, feather, frenchCurl } from './patterns.js';
+export { injectDisc, tine, wavyTine, vortex, stylus } from './model/ops.js';
+export { Marbler } from './render/marbler.js';
 export { Rng, noise2, stableNoise } from './core/rng.js';
-export { PigmentPool, FIELD_THRESHOLD, FIELD_RIM_BAND } from './model/pool.js';
 export { holdToUnit, holdToMass, PRESS_DEFAULTS } from './model/press.js';
-export { Rake, RAKE_DEFAULTS, FINE_RAKE } from './model/rake.js';
-export { QUALITY_TIERS } from './core/grid.js';
+export { Rake, RAKE_DEFAULTS } from './model/rake.js';
 
 import { Marbling } from './marbling.js';
 import { palettes as allPalettes } from './core/palettes.js';
@@ -31,50 +30,65 @@ export function marble(canvas, options) {
 }
 
 /**
- * Wire pointer, touch, and keyboard input to a Marbling instance.
+ * Wire pointer and keyboard input to a Marbling instance.
  *
- * Kept out of the engine on purpose: plenty of hosts want to drive it from
- * their own gesture layer, a replay script, or a timeline. This is the default
- * for everyone else.
+ * Kept out of the engine on purpose: plenty of hosts want their own gesture
+ * layer, a replay script, or a timeline. This is the default for everyone else.
+ * Tap or hold drops pigment; drag combs. Which one it is is only clear once the
+ * pointer moves, so a press is opened and abandoned if a drag develops.
  *
  * @returns a function that removes every listener it added.
  */
 export function attachPointer(marbling, options = {}) {
-  const {
-    element = marbling.canvas,
-    rakeModifier = (e) => e.shiftKey,
-    keys = true,
-  } = options;
+  const { element = marbling.canvas, dragThreshold = 6, keys = true, palettes = allPalettes } = options;
 
-  const local = (e) => {
+  const at = (event) => {
     const r = element.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    return [
+      ((event.clientX - r.left) / r.width) * element.width,
+      ((event.clientY - r.top) / r.height) * element.height,
+    ];
   };
-  let raking = false;
 
-  const onDown = (e) => {
-    element.setPointerCapture?.(e.pointerId);
-    const [x, y] = local(e);
-    raking = rakeModifier(e) || marbling.tool === 'rake';
-    if (raking) marbling.rakeStart(x, y);
-    else marbling.pressStart(x, y);
+  let pointerId = null;
+  let mode = null;
+  let start = [0, 0];
+
+  const onDown = (event) => {
+    if (pointerId !== null) return;
+    pointerId = event.pointerId;
+    element.setPointerCapture?.(event.pointerId);
+    start = at(event);
+    mode = 'press';
+    marbling.pressStart(start[0], start[1]);
   };
-  const onMove = (e) => {
-    const [x, y] = local(e);
-    if (raking) marbling.rakeMove(x, y);
-    else marbling.pressMove(x, y);
-  };
-  const onUp = () => {
-    if (raking) marbling.rakeEnd();
-    else marbling.pressEnd();
-    raking = false;
-  };
-  const onKey = (e) => {
-    if (e.key === 'p' || e.key === 'P') {
-      const list = options.palettes || allPalettes;
-      marbling.setPalette(list[(list.indexOf(marbling.palette) + 1) % list.length]);
+
+  const onMove = (event) => {
+    if (event.pointerId !== pointerId) return;
+    const [x, y] = at(event);
+    if (mode === 'press' && Math.hypot(x - start[0], y - start[1]) > dragThreshold) {
+      marbling.cancelPress();
+      marbling.rakeStart(start[0], start[1]);
+      mode = 'rake';
     }
-    if (e.key === 'r' || e.key === 'R' || e.key === 'Escape') marbling.reset();
+    if (mode === 'rake') marbling.rakeMove(x, y);
+    else if (mode === 'press') marbling.pressMove(x, y);
+  };
+
+  const onUp = (event) => {
+    if (event.pointerId !== pointerId) return;
+    if (mode === 'rake') marbling.rakeEnd();
+    else marbling.pressEnd();
+    mode = null;
+    pointerId = null;
+  };
+
+  const onKey = (event) => {
+    if (event.key === 'p' || event.key === 'P') {
+      const i = palettes.indexOf(marbling.palette);
+      marbling.setPalette(palettes[(i + 1) % palettes.length]);
+    }
+    if (event.key === 'r' || event.key === 'R' || event.key === 'Escape') marbling.reset();
   };
 
   element.addEventListener('pointerdown', onDown);

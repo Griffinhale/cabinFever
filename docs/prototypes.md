@@ -1,9 +1,17 @@
-# How twelve prototypes became two substrates
+# How twelve prototypes became two substrates, and then neither
 
-This library is the surviving half of a bake-off. Twelve standalone p5 sketches
-were built to answer one question — *what is pigment, structurally?* — and this
-document is what came of them. The sketches themselves are gone from the tree;
-they are in the git history if you want them.
+This library has had two engines. Twelve standalone p5 sketches were built to
+answer one question — *what is pigment, structurally?* — two of them became a
+grid-based engine, and that engine was then thrown away for a third answer that
+none of the twelve had considered. This document is the account of both, because
+the second rebuild is the more useful story.
+
+**The short version:** all twelve prototypes, and the engine built from them,
+modelled pigment as regions that stop at each other. Real marbling is pigment
+that *displaces* other pigment. Nothing in the bake-off tested for that, so
+nothing in the bake-off found it.
+
+The sketches and the first engine are in the git history.
 
 ![Contact sheet of all twelve prototypes given the same nine drops and the same two comb passes: six round-one architectures on top, six finite-density variants below](images/prototypes-contact-sheet.png)
 
@@ -43,7 +51,12 @@ stored, so that combing has to conserve it.
 | density · voronoi | Seed points carrying mass | Strongest contrast; the same idea as particles, folded into `grains` |
 | density · sdf | Material coordinates warped by the comb | Cloth-like interiors, too regular to read as marbling |
 
-## What shipped, and why those two
+## The first engine
+
+*The next three sections describe the grid-based engine built from the bake-off.
+It no longer exists; it is here because what it got wrong is the point.*
+
+### What shipped, and why those two
 
 `grains` and `fluid` are not the two best scores — the weighted rubric was never
 scored, and this was decided by looking. They are the two that answer the
@@ -64,10 +77,11 @@ the line between grains and fluid; sdf answers a slightly different question
 about material coordinates; the round-one six each isolated one property that
 the final model kept or deliberately dropped.
 
-## What the port changed
+### What the port changed
 
-The library is not a copy of the two winning sketches. Rewriting them behind one
-interface forced several things the prototypes could not do:
+That engine was not a copy of the two winning sketches. Rewriting them behind one
+interface forced several things the prototypes could not do, and four of the five
+survived into the engine that replaced it:
 
 - **p5 is gone.** The sketches used it for `random`, `noise`, canvas creation,
   and per-cell `rect` calls. All of that is now a few dozen lines of local code,
@@ -87,7 +101,7 @@ interface forced several things the prototypes could not do:
   owner so it cannot bleed across a seam, separates the splat noise from the
   comb's signal.
 
-## One thing that did not survive contact
+### One thing that did not survive contact
 
 `fluid` confines a comb stroke to the first pigment it touches. That looked like
 a prototype workaround worth dropping — advection already refuses to sample
@@ -96,6 +110,67 @@ Removing it and combing a nine-pool composition drained almost every pool to
 bare paper in a single pass: without the lock, every pool's density flows toward
 its own borders at once with nothing left behind. The lock stayed, and it is now
 the clearest behavioural difference between the two substrates.
+
+## The wrong question
+
+The bake-off asked how pigment should be *stored* so that combing conserves it.
+Both shipped substrates answered well: grains conserved discrete mass, fluid
+conserved an advected density, and a test could count either before and after a
+stroke and get the same number.
+
+It was the wrong question, and the figures had been saying so the whole time.
+Every one of the twelve produced blobs that grew until they met a neighbour and
+then stopped. That is not what a tray does. In real marbling a drop landing
+inside an earlier drop does not stop at it and does not cover it — the surfactant
+makes the new colour spread, the floating film cannot compress, and the earlier
+colour is physically squeezed outward into a ring. Nested rings are the single
+most recognisable thing about marbled paper and not one of the twelve could
+produce one. The first engine even documented this as a limitation — "no true
+displacement between pools" — without registering that displacement *is* the
+phenomenon.
+
+Two more things the first engine had backwards:
+
+- **Conservation is of the whole surface, not of each drop.** It conserved mass
+  inside each pool independently. A tray conserves the area of the entire film.
+- **A comb drags everything.** `fluid` locked a stroke to one colour and
+  `grains` rearranged each pool's interior separately. A real rake pulls the
+  whole surface, which is precisely how nonpareil and feather arise.
+
+## The third answer
+
+Marbling has a closed-form model, and it is not a fluid simulation: pigment
+boundaries as polygons, tools as **area-preserving maps of the plane**. Adding a
+disc of radius r at C sends every point to C + (P−C)·√(1 + r²/‖P−C‖²), which in
+polar terms is ρ′ = √(ρ² + r²) — area preserved exactly. A comb tooth is a
+shear. After Lu, Jaffer, Jin et al.
+
+It is better on every axis that mattered:
+
+| | grid engine | polygon engine |
+| --- | --- | --- |
+| Displacement | none | exact, and structural |
+| Conservation | per pool, approximate | whole surface, exact |
+| Boundaries under stretch | blur at 4px cells | stay razor sharp at any scale |
+| Full sheet | ~250ms render, no displacement | ~380ms build + ~440ms render |
+| Traditional patterns | not reachable | fall out of the operations |
+
+What survived the second rebuild: the seeded RNG, the maths and colour helpers,
+the palettes, the hold-to-area mapping, the gesture layer, the paper texture, and
+the whole test and figure scaffolding. What went: the metaball growth model, the
+ownership field, the quality-tiered grid, the bilinear compositor, and both
+substrates — about 1,400 lines.
+
+## What this cost, and what it says
+
+Two engines were built before the right question got asked, and the question was
+answerable by reading about the craft for twenty minutes. The bake-off was a good
+process pointed at a bad premise: twelve careful implementations of "how should
+pigment be stored" could never have surfaced "pigment displaces pigment", because
+every prototype inherited the assumption that drops stop at each other.
+
+The rubric was never scored. In hindsight that hardly matters — scoring it would
+have picked a winner from twelve variations on the same mistake.
 
 ## Still open
 

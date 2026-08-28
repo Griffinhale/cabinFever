@@ -1,59 +1,95 @@
 # cabinfever
 
-Paper marbling for the browser. Press and hold to drop pigment, watch it spread
-until it meets its neighbours, then drag a comb through it. No dependencies, no
-build step, one canvas.
+Paper marbling for the browser. Drop pigment onto a floating film, comb it, and
+get the patterns that have been on book endpapers since the seventeenth century.
+No dependencies, no build step, one canvas.
 
-![Nine pigment pools meeting along shared organic seams, with comb lanes pulled through the middle band](docs/images/grains.png)
+![The four traditional patterns, each built from the one before it: battal, gel-git, nonpareil and feather](docs/images/sequence.png)
 
 ```js
-import { marble } from 'cabinfever';
+import { marble, attachPointer } from 'cabinfever';
 
 const m = marble(document.querySelector('canvas'));
+attachPointer(m);
 m.run();
 ```
 
-That is the whole setup. `attachPointer(m)` wires press, drag, and keys if you
-do not want to do it yourself.
+Tap or hold to drop pigment — hold longer for more of it — and drag to comb.
 
-## Two ways to be pigment
+## Ink displaces ink
 
-The interesting part of marbling is not how a drop is drawn, it is what the drop
-is made of — because that is what decides what happens when you drag a comb
-through it. This library ships two answers, and you can swap between them on a
-live composition.
+Marbling floats pigment on a thickened size, and each colour is cut with ox
+gall, a surfactant. The gall is the whole mechanism: a new drop spreads, and
+because the floating film does not compress, spreading means physically shoving
+every earlier colour outward. Drop into an existing drop and it does not cover
+it — it squeezes it into a ring.
 
-![Left: grains, granular pigment with comb lanes pulled through every pool it crosses. Right: fluid, smooth continuous pigment where the comb has dragged one colour into a directional smear](docs/images/substrates.png)
+So every tool here is an **area-preserving map of the plane**, applied to every
+boundary on the surface at once. Adding a disc of radius `r` at `C` sends each
+point to `C + (P−C)·√(1 + r²/‖P−C‖²)`; in polar terms `ρ′ = √(ρ² + r²)`, so
+`ρ′dρ′ = ρdρ` and area is conserved exactly rather than approximately. A comb
+tooth displaces parallel to its own line by an amount depending only on
+perpendicular distance, which is a shear — Jacobian 1, area conserved again.
+
+![Battal: nothing but drops, each one compressing its predecessors into nested rings](docs/images/stone.png)
+
+That is `battal`, the stone ground, and it is nothing but drops. The nested
+rings are not drawn; they are what happens when later ink pushes earlier ink out
+of the way while nothing is allowed to compress.
+
+Two things follow that are hard to get any other way:
+
+- **Boundaries stay exact under any amount of stretching.** A filament pulled to
+  a hair is still a polygon edge, not a sampled field, so it stays a hair. This
+  is why the comb patterns hold up.
+- **A held press is exactly one big drop.** Radii compose in quadrature —
+  injecting `r₁` then `r₂` lands every point precisely where a single injection
+  of `√(r₁²+r₂²)` would — so pigment can be injected one small increment per
+  frame while you hold, and the growth is an animation of the arithmetic rather
+  than an approximation of it. `test/engine.test.mjs` asserts this to 1e-6.
+
+## The patterns are the operations
+
+Each traditional pattern is the one before it plus one pass of a tool, which is
+exactly how it works in a tray:
 
 ```js
-import { marble, grains, fluid } from 'cabinfever';
+import { patterns } from 'cabinfever/patterns';
 
-const m = marble(canvas, { substrate: grains() });
-m.setSubstrate(fluid());   // same composition, different material underneath
+patterns.stone(m.surface, m.palette, { seed: 20260508 });  // drops
+patterns.gelGit(m.surface);      // a needle down, then up, working across
+patterns.nonpareil(m.surface);   // one fine comb straight across
+patterns.feather(m.surface);     // and a wide comb at right angles
 ```
 
-**`grains`** stores pigment as a fixed number of mass-carrying points, scattered
-inside a pool the moment it settles. Conservation is structural: you can count
-the grains before and after a stroke and get the same number. The comb shoulders
-them aside, so lanes open where a tooth passed and ridges heap either side. Cost
-scales with how much pigment is on the page, and a stroke combs every pool it
-crosses.
+Or drive it by hand — `drop`, `comb`, `tine`, `vortex` and `stylus` are all
+public, and so is the gesture layer that maps a pointer onto them.
 
-**`fluid`** stores pigment as a continuous density carried on a velocity field.
-A tooth injects velocity and semi-Lagrangian advection carries the density along
-it; convergence darkens, divergence pales. It is the only one where a second
-pass drags and feathers the first pass's marks rather than overwriting them.
-Cost scales with canvas area, and a stroke drags one colour rather than crossing
-the tray — [that constraint is real, and load-bearing](docs/prototypes.md#one-thing-that-did-not-survive-contact).
+![A tray filled by held presses and flicked taps, then a single dragged comb stroke](docs/images/gestures.png)
 
-Neither is a fluid solver and neither claims to be. See
-[Scope](#scope-honestly).
+## Pigment, not vector art
+
+Exact polygons rendered flat look like vector art, and marbled paper does not.
+So the renderer has a second stage: a per-pixel pass over the finished fills
+that puts the pigment back in — grain, a darker concentrated rim along every
+boundary, and a wet rather than a cut edge.
+
+![The same nonpareil with the texture pass off and on](docs/images/texture.png)
+
+It is a fragment shader in all but name, run on the CPU over an `ImageData`, so
+the library still needs no WebGL and still works in a headless browser. All four
+knobs are live:
+
+```js
+m.setTexture({ granulation: 0.5, wash: 0.35, edge: 0.7, softness: 1.1 });
+m.setTexture({ granulation: 0, wash: 0, edge: 0, softness: 0 });  // flat
+```
+
+![The same feather in four palettes](docs/images/palettes.png)
 
 ## Three ways in
 
 ### 1. Open the playground
-
-No install, no build:
 
 ```bash
 git clone https://github.com/Griffinhale/cabinFever
@@ -61,9 +97,8 @@ cd cabinFever
 node tools/serve.mjs        # or: python3 -m http.server 8123
 ```
 
-Then <http://localhost:8123/examples/playground/>. Hold to drop pigment — longer
-holds mean more paint. Shift-drag combs, `S` swaps the substrate under whatever
-you have already painted, `P` cycles the palette, `R` resets.
+Then <http://localhost:8123/examples/playground/>. Hold to drop, drag to comb,
+and the toolbar runs the traditional patterns on whatever is already floating.
 
 ### 2. Put it in something
 
@@ -71,33 +106,23 @@ you have already painted, `P` cycles the palette, `R` resets.
 npm install cabinfever
 ```
 
-```js
-import { marble, fluid, palettes, attachPointer } from 'cabinfever';
-
-const m = marble(canvas, {
-  substrate: fluid({ viscosity: 0.9 }),
-  palette: palettes[2],
-  seed: 20260508,          // same seed, same gestures, same image
-});
-attachPointer(m);
-m.run();
-```
-
-It is plain ESM with no dependencies and no build step, so a `<script type="module">`
-pointing at `src/index.js` works as well as a bundler does.
+Plain ESM, no dependencies, no build step, so a `<script type="module">` pointing
+at `src/index.js` works as well as a bundler does.
 [`examples/minimal/`](examples/minimal/index.html) is about a dozen lines.
 
-For hosts that own their own event loop, `step(dt)` and `render()` are separate
-and neither reads a clock:
+For hosts that own their own loop, `step(dt)` and `render()` are separate and
+neither reads a clock:
 
 ```js
-m.drop(x, y, { holdMs: 900 });
-m.settle();                 // fixed timestep until static, then paint once
+m.pressStart(x, y);
+for (let t = 0; t < 900; t += 16) m.step(16);   // a 900ms hold
+m.pressEnd();
+m.render();
 ```
 
 ### 3. Regenerate the figures
 
-Every image in this README is generated, not captured:
+Every image above is generated, not captured:
 
 ```bash
 node tools/figures.mjs
@@ -106,64 +131,59 @@ npm test
 
 The figure tool drives headless Firefox over WebDriver BiDi — no npm
 dependencies there either. Because the engine takes an explicit timestep and
-seeds every pool individually, the same script at the same seed produces the
-same pixels on any machine; the test suite asserts that rather than assuming it.
-[`docs/images/README.md`](docs/images/README.md) has the details.
+seeds every drop, the same script at the same seed produces the same pixels
+anywhere. [`docs/images/README.md`](docs/images/README.md) has the details.
 
-## How it works
+## Cost
 
-Pigment lives on a coarse grid — 4 to 8 CSS pixels per cell — and every cell is
-empty or owned by exactly one pool. That single rule is what makes two colours
-meet along one shared seam instead of overlapping into a third colour, and
-everything else is built on it.
+The model is cheaper than the grid it replaced. A full sheet at 1280×800 —
+246 drops, then gel-git, then two comb passes — is about 410,000 boundary
+vertices, built in roughly 380ms and painted in roughly 440ms. A single drop is
+one pass over the vertices, so interactive dropping and combing run comfortably
+inside a frame.
 
-- **A press becomes a pool.** Hold duration is eased into a target area, split
-  across three to nine metaball lobes that grow outward from a shared centre.
-  Summing lobes inside a pool is what gives an organic silhouette; keeping each
-  pool's field separate from every other pool's is what stops two colours
-  merging.
-- **A settled pool commits to the substrate.** While it is growing it renders
-  from its metaball field, because that is what makes a drop feel like it is
-  spreading. Once it stops, its area is converted into grains or density, and
-  from then on there is no more pigment in it than the press paid for.
-- **The comb is gesture, not physics.** [`src/model/rake.js`](src/model/rake.js)
-  turns a drag into smoothed, evenly spaced tooth segments. What those segments
-  *do* is entirely the substrate's business, which is why the same stroke feels
-  different in each.
-- **Rendering is per-pixel.** The substrate writes colour per cell; the renderer
-  resolves it bilinearly, in premultiplied alpha, straight into one `ImageData`.
-  No `fillRect` per cell, no visible grid, one `putImageData` per dirty region.
-
-Four curated palettes come with it. Pigments are defined as `base`, `rim`, and
-`wash` triples, because marbling reads as marbling largely because those three
-move together:
-
-![The same composition in four palettes: traditional marbling, bright playful, subdued, and monochrome ink](docs/images/palettes.png)
+The only real expense is resampling: stretching lengthens edges, and they are
+split so a pulled filament stays smooth. That is spent only where it shows —
+edges dragged wholly off the tray are left coarse however far they travel.
 
 ## Scope, honestly
 
-- **This is a comb simulator, not a fluid solver.** `fluid` has no
-  pressure-projection step, so its velocity field is not divergence-free; the
-  compression term stands in for the real thing. A full solver was an explicit
-  non-goal from the start.
-- **There is no true displacement between pools.** New pigment cannot push its
-  neighbour aside. It can take ownership of contested cells, and it can move its
-  own material around inside its silhouette, and that is all.
-- **It came out of a bake-off that was never formally scored.** Twelve
-  prototypes were built and two became these substrates, chosen by looking
-  rather than by filling in the weighted rubric that was written for the job.
-  [`docs/prototypes.md`](docs/prototypes.md) says which twelve, which two, and
-  why — including the four that lost narrowly.
-- **Version 0.1.** The substrate interface is the part most likely to change;
-  the gesture API is not.
+- **This is not a fluid solver, and does not want to be.** There is no velocity
+  field and no timestepped physics. It is the closed-form geometry of an
+  incompressible film, which is what marbling is at the timescale of pulling a
+  sheet.
+- **Colour does not mix.** Pigment sits in stacked layers and displaces, exactly
+  as it does in a tray, so overlapping never produces a third colour. Marblers
+  rely on that; if you wanted blending you would want a different model.
+- **Paper is never laid down.** A real sheet is finished by laying paper on the
+  surface, which lifts the pigment and, in Spanish marbling, ripples it. There is
+  no lifting step here.
+- **The stylus is very slightly lossy.** Every other operation is exactly
+  area-preserving; a local drag is not a pure shear near its endpoints. The error
+  is invisible and the tool is worth having.
+- **Version 0.1, and this is the second engine.** The first modelled pigment as
+  blobs on an ownership grid and could not displace at all.
+  [`docs/prototypes.md`](docs/prototypes.md) is the honest account of both.
 
 ## Documentation
 
+- Where the model comes from, and what it replaced: [`docs/prototypes.md`](docs/prototypes.md)
 - What the interaction is meant to feel like: [`docs/design-spec.md`](docs/design-spec.md)
-- How twelve prototypes became two substrates: [`docs/prototypes.md`](docs/prototypes.md)
 - Where the images come from, and why they reproduce: [`docs/images/README.md`](docs/images/README.md)
 - The plans, review notes, and adversarial panels behind all of it: [`docs/process/README.md`](docs/process/README.md)
 - A minimal embed and the full toy: [`examples/`](examples/)
+
+## Prior art
+
+The area-preserving formulation is from Lu, Jaffer, Jin, Gao and Mao,
+[*Mathematical Marbling*](https://dl.acm.org/doi/abs/10.1109/MCG.2011.51)
+(IEEE Computer Graphics and Applications, 2012), and Aubrey Jaffer's
+[marbling notes and pst-marble](https://people.csail.mit.edu/jaffer/Marbling/).
+Amanda Ghassaei's [Digital Marbling](https://blog.amandaghassaei.com/2022/10/25/digital-marbling/)
+is a good tour of the alternative, fluid-solver approach. On the craft itself,
+the Turkish Cultural Foundation's [*Ebru: The Art of Marbling*](https://turkishculturalfoundation.org/education/files/Ebru_The_Art_of_Marbling.pdf)
+covers the size, the gall, and the named patterns; ebru is on
+[UNESCO's intangible cultural heritage list](https://ich.unesco.org/en/decisions/9.COM/10.44).
 
 ## License
 
