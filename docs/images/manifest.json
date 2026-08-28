@@ -14,68 +14,164 @@
     "stone": {
       "drops": 246,
       "vertices": 23616,
-      "buildMs": 23,
-      "renderMs": 186
+      "buildMs": 11,
+      "renderMs": 106
     },
     "gelgit": {
       "drops": 246,
       "vertices": 81793,
-      "buildMs": 70,
-      "renderMs": 246
+      "buildMs": 82,
+      "renderMs": 287
     },
     "nonpareil": {
       "drops": 246,
       "vertices": 260290,
-      "buildMs": 191,
-      "renderMs": 303
+      "buildMs": 228,
+      "renderMs": 471
     },
     "feather": {
       "drops": 246,
       "vertices": 411956,
-      "buildMs": 355,
-      "renderMs": 470
+      "buildMs": 479,
+      "renderMs": 647
     },
     "curl": {
       "drops": 246,
       "vertices": 390130,
-      "buildMs": 415,
-      "renderMs": 410
+      "buildMs": 613,
+      "renderMs": 518
     },
     "gestures": {
       "drops": 133,
       "vertices": 45759,
-      "buildMs": 4991,
-      "renderMs": 149
+      "buildMs": 4093,
+      "renderMs": 124
     },
     "texture-off": {
       "drops": 246,
       "vertices": 260290,
-      "buildMs": 164,
-      "renderMs": 72
+      "buildMs": 107,
+      "renderMs": 55
     },
     "texture-on": {
       "drops": 246,
       "vertices": 260290,
-      "buildMs": 199,
-      "renderMs": 299
+      "buildMs": 110,
+      "renderMs": 185
     },
     "palette-bright": {
       "drops": 246,
       "vertices": 411956,
-      "buildMs": 322,
-      "renderMs": 426
+      "buildMs": 210,
+      "renderMs": 285
     },
     "palette-subdued": {
       "drops": 246,
       "vertices": 411956,
-      "buildMs": 361,
-      "renderMs": 470
+      "buildMs": 210,
+      "renderMs": 287
     },
     "palette-ink": {
       "drops": 246,
       "vertices": 411956,
-      "buildMs": 358,
-      "renderMs": 483
+      "buildMs": 217,
+      "renderMs": 297
+    },
+    "stripes": {
+      "drops": 9,
+      "vertices": 10026,
+      "buildMs": 2,
+      "renderMs": 99
+    },
+    "shal": {
+      "drops": 246,
+      "vertices": 132235,
+      "buildMs": 80,
+      "renderMs": 152
+    },
+    "olddutch": {
+      "drops": 246,
+      "vertices": 101270,
+      "buildMs": 53,
+      "renderMs": 133
+    },
+    "waved": {
+      "drops": 246,
+      "vertices": 520599,
+      "buildMs": 345,
+      "renderMs": 335
+    },
+    "chevron": {
+      "drops": 246,
+      "vertices": 544051,
+      "buildMs": 310,
+      "renderMs": 351
+    },
+    "bouquet": {
+      "drops": 246,
+      "vertices": 703199,
+      "buildMs": 511,
+      "renderMs": 399
+    },
+    "birdwing": {
+      "drops": 246,
+      "vertices": 558778,
+      "buildMs": 269,
+      "renderMs": 290
+    },
+    "hatip": {
+      "drops": 15,
+      "vertices": 14694,
+      "buildMs": 11,
+      "renderMs": 97
+    },
+    "suminagashi": {
+      "drops": 26,
+      "vertices": 34414,
+      "buildMs": 9,
+      "renderMs": 101
+    },
+    "spanish": {
+      "drops": 246,
+      "vertices": 374485,
+      "buildMs": 123,
+      "renderMs": 203
+    },
+    "italianvein": {
+      "drops": 2289,
+      "vertices": 456418,
+      "buildMs": 2403,
+      "renderMs": 238
+    },
+    "antiquespot": {
+      "drops": 546,
+      "vertices": 440756,
+      "buildMs": 587,
+      "renderMs": 290
+    },
+    "rake-comb": {
+      "drops": 11,
+      "vertices": 31394,
+      "buildMs": 7,
+      "renderMs": 105
+    },
+    "rake-wavy": {
+      "drops": 11,
+      "vertices": 31483,
+      "buildMs": 6,
+      "renderMs": 111
+    },
+    "rake-chevron": {
+      "drops": 11,
+      "vertices": 32358,
+      "buildMs": 7,
+      "renderMs": 114
+    },
+    "rake-arc": {
+      "drops": 11,
+      "vertices": 39170,
+      "buildMs": 8,
+      "renderMs": 110
     }
   }
 }

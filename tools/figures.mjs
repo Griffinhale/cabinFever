@@ -45,6 +45,24 @@ const FIGURES = [
   { name: 'palette-bright', query: { script: 'feather', palette: '1' }, caption: 'bright playful' },
   { name: 'palette-subdued', query: { script: 'feather', palette: '2' }, caption: 'subdued' },
   { name: 'palette-ink', query: { script: 'feather', palette: '3' }, caption: 'monochrome ink' },
+
+  { name: 'stripes', query: { script: 'stripes' }, caption: 'poured stripes' },
+  { name: 'shal', query: { script: 'shal' }, caption: 'şal (shawl)' },
+  { name: 'olddutch', query: { script: 'olddutch' }, caption: 'old Dutch' },
+  { name: 'waved', query: { script: 'waved' }, caption: 'waved nonpareil' },
+  { name: 'chevron', query: { script: 'chevron' }, caption: 'chevron' },
+  { name: 'bouquet', query: { script: 'bouquet' }, caption: 'bouquet' },
+  { name: 'birdwing', query: { script: 'birdwing' }, caption: 'bird wing' },
+  { name: 'hatip', query: { script: 'hatip' }, caption: 'hatip (drawn flowers)' },
+  { name: 'suminagashi', query: { script: 'suminagashi' }, caption: 'suminagashi' },
+  { name: 'spanish', query: { script: 'spanish' }, caption: 'Spanish ripple' },
+  { name: 'italianvein', query: { script: 'italianvein' }, caption: 'Italian hair vein' },
+  { name: 'antiquespot', query: { script: 'antiquespot' }, caption: 'antique spot' },
+
+  { name: 'rake-comb', query: { script: 'rake-comb' }, caption: 'straight teeth' },
+  { name: 'rake-wavy', query: { script: 'rake-wavy' }, caption: 'wavy: a rolled comb' },
+  { name: 'rake-chevron', query: { script: 'rake-chevron' }, caption: 'chevron: a swung comb' },
+  { name: 'rake-arc', query: { script: 'rake-arc' }, caption: 'arc: a curved rake' },
 ];
 
 /**
@@ -60,6 +78,14 @@ const SEQUENCE = ['stone', 'gelgit', 'nonpareil', 'feather'];
 const TEXTURE_SHEET = ['texture-off', 'texture-on'];
 /** The palette strip. */
 const PALETTE_SHEET = ['feather', 'palette-bright', 'palette-subdued', 'palette-ink'];
+/** The rest of the traditional canon, past the four the sequence walks. */
+const TECHNIQUES_SHEET = [
+  'stripes', 'shal', 'olddutch', 'waved',
+  'chevron', 'bouquet', 'birdwing', 'hatip',
+  'suminagashi', 'spanish', 'italianvein', 'antiquespot',
+];
+/** One ground, one direction, four tools — so the tooth is the only variable. */
+const RAKES_SHEET = ['rake-comb', 'rake-wavy', 'rake-chevron', 'rake-arc'];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -203,7 +229,7 @@ async function capture(figure, bidi, context) {
  * Contact sheets are rendered in the browser from the figures just captured, so
  * they can never disagree with them.
  */
-async function contactSheet(bidi, context, names, outName, columns, captured) {
+async function contactSheet(bidi, context, names, outName, columns, captured, rowHeight = 420) {
   const cells = names.map((name) => {
     const fig = FIGURES.find((f) => f.name === name);
     const b64 = captured.get(name);
@@ -222,7 +248,9 @@ async function contactSheet(bidi, context, names, outName, columns, captured) {
   const rows = Math.ceil(names.length / columns);
   await bidi.send('browsingContext.setViewport', {
     context,
-    viewport: { width: 1200, height: Math.max(320, rows * 420) },
+    // The floor is there so a one-row sheet is not a sliver, but it has to
+    // give way to a short row or a wide sheet ends up mostly background.
+    viewport: { width: 1200, height: Math.max(Math.min(320, rowHeight), rows * rowHeight) },
     devicePixelRatio: 1,
   });
   await bidi.send('browsingContext.navigate', {
@@ -274,6 +302,12 @@ async function main() {
       console.log('ok');
       process.stdout.write('  palettes sheet ... ');
       await contactSheet(bidi, context, PALETTE_SHEET, 'palettes', 2, captured);
+      console.log('ok');
+      process.stdout.write('  rakes sheet ... ');
+      await contactSheet(bidi, context, RAKES_SHEET, 'rakes', 4, captured, 232);
+      console.log('ok');
+      process.stdout.write('  techniques sheet ... ');
+      await contactSheet(bidi, context, TECHNIQUES_SHEET, 'techniques', 4, captured, 224);
       console.log('ok');
 
       await writeFile(

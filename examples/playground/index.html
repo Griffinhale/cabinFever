@@ -27,6 +27,12 @@
     letter-spacing: 0.03em; padding: 8px 10px; cursor: pointer;
   }
   button:hover { border-color: rgba(47, 36, 24, 0.5); }
+  select {
+    appearance: none; border: 1px solid rgba(65, 46, 31, 0.18); border-radius: 999px;
+    background: rgba(255, 250, 238, 0.66); color: rgba(45, 35, 25, 0.72);
+    font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.03em; padding: 8px 10px; cursor: pointer;
+  }
   #hint {
     position: fixed; left: 10px; bottom: 8px; z-index: 10;
     color: rgba(45, 35, 25, 0.5); pointer-events: none;
@@ -42,6 +48,8 @@
   <button id="nonpareil">nonpareil</button>
   <button id="feather">feather</button>
   <button id="curl">curl</button>
+  <select id="more" title="the rest of the canon"></select>
+  <select id="tool" title="the rake in your hand"></select>
   <button id="palette">palette</button>
   <button id="texture">texture: on</button>
   <button id="reset">reset</button>
@@ -49,7 +57,7 @@
 <div id="hint"></div>
 
 <script type="module">
-  import { marble, palettes, patterns } from '../../src/index.js';
+  import { marble, palettes, patterns, rakes } from '../../src/index.js';
 
   const canvas = document.getElementById('paper');
   const hint = document.getElementById('hint');
@@ -122,6 +130,44 @@
   $('nonpareil').addEventListener('click', () => { ensureGround(); patterns.nonpareil(m.surface); after('nonpareil — one fine comb straight across.'); });
   $('feather').addEventListener('click', () => { ensureGround(); patterns.feather(m.surface); after('feather — nonpareil, then a wide comb at right angles.'); });
   $('curl').addEventListener('click', () => { ensureGround(); patterns.frenchCurl(m.surface); after('french curl — nonpareil, then a grid of vortices.'); });
+  // The rest of the canon. Everything past the first five needs either a
+  // ground under it or fresh pigment, and the note says which.
+  const MORE = [
+    ['stripes', 'poured stripes — a ground of lines, not drops', (m) => patterns.stripes(m.surface, m.palette), true],
+    ['şal', 'şal — a come-and-go, then another across it', (m) => patterns.shal(m.surface)],
+    ['old dutch', 'old Dutch — a wide rake down, then across. No fine comb at all.', (m) => patterns.oldDutch(m.surface)],
+    ['waved', 'waved nonpareil — a comb rolled side to side as it is pulled', (m) => patterns.wavedNonpareil(m.surface)],
+    ['chevron', 'chevron — the same comb swung hard rather than rolled', (m) => patterns.chevron(m.surface)],
+    ['bouquet', 'bouquet — two rows of teeth half a tooth out of step, pulled opposite ways', (m) => patterns.bouquet(m.surface)],
+    ['bird wing', 'bird wing — a feather whose second comb is bent into an arc', (m) => patterns.birdWing(m.surface)],
+    ['hatip', 'hatip — rings dropped inside each other, then pulled out into petals', (m) => patterns.hatip(m.surface, m.palette, { seed: rnd() }), true],
+    ['suminagashi', 'suminagashi — ink and clear, ring inside ring, then a breath across it', (m) => patterns.suminagashi(m.surface, m.palette, { seed: rnd() }), true],
+    ['spanish', 'Spanish ripple — a shear, where the real one is a rocked sheet of paper', (m) => patterns.spanish(m.surface)],
+    ['italian vein', 'Italian hair vein — a gall-heavy colour that leaves the pattern as veins', (m) => patterns.italianVein(m.surface, m.palette, { seed: rnd() })],
+    ['antique spot', 'antique spot — a fine shower flicked over a finished sheet', (m) => patterns.antiqueSpot(m.surface, m.palette, { seed: rnd() })],
+  ];
+  const more = $('more');
+  more.append(new Option('more…', ''));
+  MORE.forEach(([label], i) => more.append(new Option(label, String(i))));
+  more.addEventListener('change', () => {
+    const pick = MORE[Number(more.value)];
+    more.value = '';
+    if (!pick) return;
+    const [, note, run, ownsGround] = pick;
+    if (!ownsGround) ensureGround();
+    run(m);
+    after(note);
+  });
+
+  // The rake in your hand, for dragging. The catalogue is the whole kit.
+  const tool = $('tool');
+  Object.keys(rakes).forEach((name) => tool.append(new Option(name === 'nonpareil' ? 'nonpareil ✓' : name, name)));
+  tool.value = 'nonpareil';
+  tool.addEventListener('change', () => {
+    m.setRake(tool.value);
+    say(`${tool.value} in hand — drag to pull it through`);
+  });
+
   $('palette').addEventListener('click', cyclePalette);
   $('reset').addEventListener('click', () => { m.reset(); say('cleared'); });
   $('texture').addEventListener('click', () => {
@@ -134,6 +180,7 @@
     say(textured ? 'texture on — grain, wet edges, softened boundaries' : 'texture off — flat fills, exact geometry');
   });
 
+  const rnd = () => Math.floor(Math.random() * 1e6);
   function cyclePalette() {
     paletteIndex = (paletteIndex + 1) % palettes.length;
     m.setPalette(palettes[paletteIndex]);

@@ -5,6 +5,7 @@
 // are not, no amount of tuning will produce a feather.
 
 import { patterns } from '../src/patterns.js';
+import { resolveRake } from '../src/model/rakes.js';
 
 /** A held press, played out over `holdMs` at a fixed timestep. */
 export function pressFor(marbling, x, y, holdMs, dt = 1000 / 60) {
@@ -50,6 +51,96 @@ export const FIGURE_SCRIPTS = {
     patterns.gelGit(m.surface);
     patterns.frenchCurl(m.surface);
   },
+
+  // --- the rest of the canon ------------------------------------------------
+  // Each is the ground it needs, then the one pass that names it.
+  stripes(m) {
+    patterns.stripes(m.surface, m.palette);
+  },
+  shal(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.shal(m.surface);
+  },
+  olddutch(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.oldDutch(m.surface);
+  },
+  waved(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.gelGit(m.surface);
+    patterns.wavedNonpareil(m.surface);
+  },
+  chevron(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.gelGit(m.surface);
+    patterns.chevron(m.surface);
+  },
+  bouquet(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.gelGit(m.surface);
+    patterns.bouquet(m.surface);
+  },
+  birdwing(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.gelGit(m.surface);
+    patterns.birdWing(m.surface);
+  },
+  hatip(m, seed) {
+    patterns.hatip(m.surface, m.palette, { seed });
+  },
+  suminagashi(m, seed) {
+    patterns.suminagashi(m.surface, m.palette, { seed });
+  },
+  spanish(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.gelGit(m.surface);
+    patterns.nonpareil(m.surface);
+    patterns.spanish(m.surface);
+  },
+  italianvein(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.gelGit(m.surface);
+    patterns.nonpareil(m.surface);
+    patterns.italianVein(m.surface, m.palette);
+  },
+  antiquespot(m, seed) {
+    patterns.stone(m.surface, m.palette, { seed });
+    patterns.gelGit(m.surface);
+    patterns.feather(m.surface);
+    patterns.antiqueSpot(m.surface, m.palette);
+  },
+
+  // --- one ground, four tools -----------------------------------------------
+  // A poured striped ground rather than a stone one, so what the picture shows
+  // is the shape of the tooth and not the shape of the drops. Same ground, same
+  // direction, same pull: only the rake changes.
+  //
+  // Every length in a rake is scaled by the same factor, which makes this the
+  // catalogue's own tools drawn three times life size rather than four
+  // different tools — a comb whose teeth are an inch apart on a tray this wide
+  // leaves arches twenty pixels across, and twenty pixels is not enough to see
+  // the difference between a rolled comb and a swung one.
+  ...Object.fromEntries(
+    [
+      ['rake-comb', 'wide', {}],
+      ['rake-wavy', 'wavy', {}],
+      ['rake-chevron', 'chevron', {}],
+      ['rake-arc', 'arc', { curvature: 760 }],
+    ].map(([name, rake, placement]) => [
+      name,
+      (m) => {
+        const k = 3;
+        const spec = resolveRake(rake);
+        const scaled = {};
+        for (const key of ['spacing', 'z', 'alpha', 'amplitude', 'wavelength']) {
+          if (spec[key] !== undefined) scaled[key] = spec[key] * k;
+        }
+        patterns.stripes(m.surface, m.palette, { bands: 11, angle: 0 });
+        m.surface.rake(rake, { ux: 0, uy: 1, ...placement, overrides: scaled });
+      },
+    ]),
+  ),
+
   /** What the gesture API produces on its own: a few drops and one comb. */
   gestures(m) {
     const w = m.surface.width;

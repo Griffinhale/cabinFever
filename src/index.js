@@ -14,8 +14,18 @@
 export { Marbling } from './marbling.js';
 export { Surface } from './model/surface.js';
 export { palettes, paletteByName } from './core/palettes.js';
-export { patterns, stone, gelGit, nonpareil, feather, frenchCurl } from './patterns.js';
-export { injectDisc, tine, wavyTine, vortex, stylus } from './model/ops.js';
+export {
+  patterns, sizePigment,
+  stone, stripes,
+  gelGit, shal, nonpareil, feather, oldDutch, wavedNonpareil, chevron, bouquet,
+  birdWing, frenchCurl,
+  hatip, suminagashi,
+  spanish, italianVein, antiqueSpot,
+} from './patterns.js';
+export {
+  injectDisc, injectLine, tine, wavyTine, arcTine, vortex, wave, stylus,
+} from './model/ops.js';
+export { rakes, rakeNames, resolveRake } from './model/rakes.js';
 export { Marbler } from './render/marbler.js';
 export { Rng, noise2, stableNoise } from './core/rng.js';
 export { holdToUnit, holdToMass, PRESS_DEFAULTS } from './model/press.js';

@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  Marbling, Surface, palettes, patterns,
-  injectDisc, tine, vortex, holdToMass, holdToUnit,
+  Marbling, Surface, palettes, patterns, rakes, rakeNames, resolveRake,
+  injectDisc, injectLine, tine, wavyTine, arcTine, vortex, wave,
+  holdToMass, holdToUnit,
 } from '../src/index.js';
 import { createStubCanvas, installCanvasFactory, polygonArea } from './canvas-stub.mjs';
 
@@ -275,4 +276,245 @@ test('palettes all define usable pigments', () => {
       }
     }
   }
+});
+
+// --- the rest of the kit ----------------------------------------------------
+// Same standard as the maps above: each new tool is tested as the arithmetic it
+// claims to be, not as a picture. A tool that is not area-preserving is not a
+// marbling tool, whatever it looks like.
+
+test('injectLine translates each half of the tray by exactly the stripe width', () => {
+  const pts = Float64Array.from([40, 0, -40, 0, 0, 25]);
+  injectLine(pts, 0, 0, 0, 1, 12);
+  // Direction (0,1) makes the normal (-1,0), so the far side is pushed +x.
+  assert.ok(Math.abs(pts[0] - 52) < 1e-12, 'right of the line');
+  assert.ok(Math.abs(pts[2] + 52) < 1e-12, 'left of the line');
+  assert.ok(Math.abs(pts[5] - 25) < 1e-12, 'nothing moves along the line');
+});
+
+test('a poured stripe leaves the pigment either side of it undistorted', () => {
+  // The point of a poured line, and what a drop cannot do: no bulge, no ring,
+  // just the whole half of the tray shifted out of the way.
+  const s = new Surface({ width: 600, height: 400 });
+  const d = s.drop(400, 200, 40, palettes[0].pigments[0]);
+  const before = polygonArea(d.pts);
+  s.pourLine(300, 0, 0, 1, 12, palettes[0].pigments[1]);
+  assert.ok(
+    Math.abs(polygonArea(d.pts) - before) / before < 1e-9,
+    'a drop clear of the stripe should be moved, not deformed',
+  );
+  assert.equal(s.drops.length, 2, 'the stripe should be one new boundary');
+});
+
+test('a boundary straddling a poured stripe is bridged across it, not torn', () => {
+  // The two halves are pushed apart and joined by a bridge lying inside the new
+  // stripe. Shoelace picks the bridge up as exactly the gap it spans, which is
+  // how we know it is closed and correctly wound rather than knotted.
+  const s = new Surface({ width: 600, height: 400, maxEdge: 1e9 });
+  const c = s.drop(300, 200, 50, palettes[0].pigments[0]);
+  const before = polygonArea(c.pts);
+  s.pourLine(300, 0, 0, 1, 9, palettes[0].pigments[1]);
+  const gap = 2 * 9 * (2 * 50);
+  assert.ok(
+    Math.abs(polygonArea(c.pts) - before - gap) / gap < 0.01,
+    `expected the shoelace to grow by the gap ${gap}, got ${(polygonArea(c.pts) - before).toFixed(1)}`,
+  );
+});
+
+test('a curved rake tooth preserves area', () => {
+  const pts = circle(200, 0, 40);
+  const before = polygonArea(pts);
+  arcTine(pts, 0, 0, 200, 60, 0.3, 24);
+  assert.ok(
+    Math.abs(polygonArea(pts) - before) / before < 0.02,
+    `area changed by ${(((polygonArea(pts) - before) / before) * 100).toFixed(2)}%`,
+  );
+});
+
+test('a curved rake tooth pulls hardest along its own arc', () => {
+  const onArc = Float64Array.from([200, 0]);
+  const offArc = Float64Array.from([320, 0]);
+  arcTine(onArc, 0, 0, 200, 60, 0.3, 20);
+  arcTine(offArc, 0, 0, 200, 60, 0.3, 20);
+  // Displacement is tangential, so on a tooth at radius 200 it is the arc
+  // length alpha; 120px off the arc it has decayed away to nothing.
+  assert.ok(Math.abs(Math.hypot(...onArc) - 200) < 1e-9, 'the arc maps onto itself');
+  assert.ok(onArc[1] > 55 && onArc[1] < 61, `expected ~60px of pull, got ${onArc[1].toFixed(1)}`);
+  assert.ok(offArc[1] < 1, `expected no pull off the arc, got ${offArc[1].toFixed(1)}`);
+});
+
+test('the Spanish ripple is a shear, and preserves area', () => {
+  const pts = circle(0, 0, 60);
+  const before = polygonArea(pts);
+  wave(pts, 0, 0, 1, 0, 9, 28);
+  assert.ok(
+    Math.abs(polygonArea(pts) - before) / before < 0.01,
+    `area changed by ${(((polygonArea(pts) - before) / before) * 100).toFixed(2)}%`,
+  );
+});
+
+test('the two waveforms put the tooth in different places between their peaks', () => {
+  // Both start at zero and both peak at a quarter wavelength, so an eighth of
+  // the way along is where a sine and a triangle actually disagree: 0.707 of
+  // the amplitude against 0.5 of it.
+  const A = 40;
+  const L = 400;
+  const at = (across, waveform) => {
+    const p = Float64Array.from([L / 8, across]);
+    wavyTine(p, 0, 0, 1, 0, 100, 0.25, 7, A, L, waveform);
+    return p[0] - L / 8;
+  };
+  assert.ok(at(0.5 * A, 'triangle') > 99, 'a triangle tooth passes through half the amplitude');
+  assert.ok(at(0.5 * A, 'sine') < 20, 'a sine tooth does not');
+  assert.ok(at(Math.SQRT1_2 * A, 'sine') > 99, 'a sine tooth passes through 0.707 of it');
+  assert.ok(at(Math.SQRT1_2 * A, 'triangle') < 20, 'a triangle tooth does not');
+});
+
+// --- the poured stripe ------------------------------------------------------
+
+test('a pour lays a stripe of the ink it says it does, at any size', () => {
+  // A stadium of half-width w about a path of length L holds 2Lw + pi*w*w. The
+  // pour has to land on that whether it is a hairline or a broad band, because
+  // the whole construction rests on each disc opening exactly the hole it fills.
+  for (const length of [12, 30, 120, 400, 900]) {
+    for (const halfWidth of [2, 10, 40]) {
+      const s = new Surface({ width: 1400, height: 600 });
+      const laid = s.pour([[100, 300], [100 + length, 300]], {
+        halfWidth, pigment: palettes[0].pigments[0],
+      });
+      const got = laid.reduce((n, d) => n + polygonArea(d.pts), 0);
+      const want = 2 * length * halfWidth + Math.PI * halfWidth * halfWidth;
+      assert.ok(
+        Math.abs(got / want - 1) < 0.03,
+        `${length}x${halfWidth}: laid ${got.toFixed(0)} of a wanted ${want.toFixed(0)}`,
+      );
+    }
+  }
+});
+
+test('a pour holds its spacing above the floor however it is asked not to', () => {
+  // Below the floor each disc opens its hole inside its predecessor instead of
+  // beside it, the predecessor swallows the injection, and the stripe comes out
+  // many times the ink that went into it. It is a cliff, so it is clamped.
+  const s = new Surface({ width: 600, height: 400 });
+  const laid = s.pour([[100, 200], [300, 200]], {
+    halfWidth: 20, pigment: palettes[0].pigments[0], step: 0.5,
+  });
+  const got = laid.reduce((n, d) => n + polygonArea(d.pts), 0);
+  const want = 2 * 200 * 20 + Math.PI * 400;
+  assert.ok(Math.abs(got / want - 1) < 0.03, `a reckless step inflated the pour to ${got.toFixed(0)}`);
+});
+
+test('a pour shorter than it is wide is just a drop', () => {
+  const s = new Surface({ width: 400, height: 400 });
+  const laid = s.pour([[200, 200], [204, 200]], { halfWidth: 30, pigment: palettes[0].pigments[0] });
+  assert.equal(laid.length, 1);
+});
+
+// --- the rake catalogue -----------------------------------------------------
+
+test('every rake keeps its teeth further apart than they are wide', () => {
+  // The invariant the whole catalogue rests on. Let the decay length approach
+  // the tooth spacing and neighbouring teeth merge into a single uniform
+  // translation: the surface slides sideways and the comb leaves no lanes.
+  for (const [name, spec] of Object.entries(rakes)) {
+    if (!(spec.spacing > 0)) continue;
+    assert.ok(
+      spec.z <= spec.spacing / 3,
+      `${name}: decay length ${spec.z} is too close to its ${spec.spacing} spacing`,
+    );
+  }
+});
+
+test('every rake in the catalogue moves the whole surface, and leaves it finite', () => {
+  for (const name of rakeNames) {
+    const s = new Surface({ width: 300, height: 200 });
+    patterns.stone(s, palettes[0], { seed: 7, coverage: 0.6 });
+    // Resampling changes the vertex count, so compare extent rather than
+    // vertices.
+    const span = (pts) => {
+      const ys = Array.from(pts).filter((_, j) => j % 2 === 1);
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    const before = s.drops.map((d) => span(d.pts));
+    s.rake(name, { ux: 0, uy: 1 });
+    for (const d of s.drops) {
+      for (const v of d.pts) assert.ok(Number.isFinite(v), `${name} produced a non-finite vertex`);
+    }
+    // Not every drop: a single needle only touches what is near its one tooth,
+    // and that is the correct behaviour for a needle rather than a failure.
+    assert.ok(
+      s.drops.some((d, i) => Math.abs(span(d.pts) - before[i]) > 1),
+      `${name} did not move the surface at all`,
+    );
+  }
+});
+
+test('a comb with no tooth count given is made wide enough to cross the tray', () => {
+  const wide = new Surface({ width: 900, height: 200 });
+  const tall = new Surface({ width: 200, height: 900 });
+  for (const s of [wide, tall]) s.drop(s.width * 0.5, s.height * 0.5, 30, palettes[0].pigments[0]);
+  // Pulled along x, the teeth are spaced down y, so the tall tray needs far
+  // more of them. A fixed count would comb one of these two and miss the other.
+  const reach = (s) => {
+    const before = Float64Array.from(s.drops[0].pts);
+    s.comb(s.width * 0.5, s.height * 0.5, 1, 0, { alpha: 40, spacing: 28 });
+    return Math.max(...Array.from(s.drops[0].pts).filter((_, i) => i % 2 === 0)) -
+           Math.max(...Array.from(before).filter((_, i) => i % 2 === 0));
+  };
+  assert.ok(reach(wide) > 1 && reach(tall) > 1, 'both trays should have been combed');
+});
+
+test('setRake changes the tool a dragged stroke uses', () => {
+  const { m } = makeMarbling();
+  const spec = m.setRake('fine');
+  assert.equal(spec.spacing, rakes.fine.spacing);
+  assert.equal(m.rakeOptions.spacing, rakes.fine.spacing);
+  // Dragged combs are softened, because a stroke applies its tooth profile once
+  // per sample and a sharp one compounds into shredding.
+  assert.ok(m.rakeOptions.z > rakes.fine.z, 'a dragged rake should be blunter than the catalogue spec');
+  assert.throws(() => m.setRake('not-a-rake'));
+});
+
+test('a round tooth has no crease down it, and the same reach as a sharp one', () => {
+  // The sharp profile is geometric in |s|, so its derivative flips sign across
+  // the tooth and every pass leaves a crease — which is what makes a comb whose
+  // teeth pull against each other look like folded paper rather than marbling.
+  // Squaring the distance removes the corner without moving the tooth.
+  const pull = (s, profile) => {
+    const p = Float64Array.from([0, s]);
+    tine(p, 0, 0, 1, 0, 100, 0.25, 10, profile);
+    return p[0];
+  };
+  assert.ok(100 - pull(0.5, 'sharp') > 5, 'a sharp tooth falls away immediately');
+  assert.ok(100 - pull(0.5, 'round') < 1, 'a round tooth is flat across its peak');
+  // Both are defined so that one decay length out they agree exactly, which is
+  // what lets the same lambda and z mean the same thing to either.
+  assert.ok(Math.abs(pull(10, 'sharp') - pull(10, 'round')) < 1e-9, 'same reach at z');
+});
+
+test('a round tooth is still a shear, and still preserves area', () => {
+  const pts = circle(0, 0, 60);
+  const before = polygonArea(pts);
+  tine(pts, 0, 0, 1, 0, 40, 0.25, 12, 'round');
+  assert.ok(
+    Math.abs(polygonArea(pts) - before) / before < 0.02,
+    `area changed by ${(((polygonArea(pts) - before) / before) * 100).toFixed(2)}%`,
+  );
+});
+
+test('the catalogue uses round teeth, and the shipped patterns are left alone', () => {
+  // The four patterns the README figures were captured from predate the round
+  // tooth and are tuned against the sharp one. Changing their default would
+  // silently rewrite every committed figure.
+  for (const name of rakeNames) assert.equal(resolveRake(name).profile, 'round', name);
+  const sharp = new Surface({ width: 300, height: 200 });
+  const round = new Surface({ width: 300, height: 200 });
+  for (const s of [sharp, round]) patterns.stone(s, palettes[0], { seed: 7, coverage: 0.6 });
+  patterns.nonpareil(sharp);
+  patterns.nonpareil(round, { profile: 'round' });
+  assert.notDeepEqual(
+    Array.from(sharp.drops[0].pts), Array.from(round.drops[0].pts),
+    'the profile option should reach the shipped patterns when asked for',
+  );
 });

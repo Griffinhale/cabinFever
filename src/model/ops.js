@@ -17,6 +17,26 @@
 // After Lu, Jaffer, Jin et al., "Mathematical Marbling" (IEEE CG&A, 2012).
 
 /**
+ * The shape of a comb tooth's peak, shared by every toothed map here.
+ *
+ * The classic profile, and the one every pattern in the library was tuned
+ * against, is geometric in the distance from the tooth: `lambda^(|s|/z)`. It
+ * has a corner at `s = 0` — the derivative flips sign across the tooth — so
+ * every tooth leaves a crease down the pattern, and a comb whose teeth pull
+ * against each other leaves visibly hard cusps where they meet. That is
+ * `'sharp'`, and it stays the default because it is what the patterns expect.
+ *
+ * `'round'` squares the distance instead: `lambda^((s/z)^2)`. Same two knobs,
+ * same displacement at `z` exactly, but smooth across the tooth rather than
+ * creased — fatter at the peak, tighter in the tail. It is the more physical of
+ * the two, since a real tooth drags the size either side of it continuously,
+ * and it is what the rake catalogue uses.
+ *
+ * Both depend only on the perpendicular distance, so both are shears and both
+ * are exactly area-preserving. The choice is about the tooth, not the physics.
+ */
+
+/**
  * Inject a disc of radius `r` at (cx, cy), displacing every point outward.
  *
  * In polar coordinates about the centre this is ρ′ = √(ρ² + r²), so
@@ -61,35 +81,142 @@ export function injectDisc(pts, cx, cy, r) {
  * @param z      decay length in pixels. Keep it well under the tooth spacing or
  *               neighbouring teeth merge into one uniform translation and the
  *               comb leaves no lanes at all.
+ * @param profile shape of the tooth's peak; see `falloff` below.
  */
-export function tine(pts, ox, oy, ux, uy, alpha, lambda, z) {
+export function tine(pts, ox, oy, ux, uy, alpha, lambda, z, profile = 'sharp') {
   const nx = -uy;
   const ny = ux;
   const invZ = 1 / z;
+  const round = profile === 'round';
   for (let i = 0; i < pts.length; i += 2) {
     const s = (pts[i] - ox) * nx + (pts[i + 1] - oy) * ny;
-    const f = alpha * Math.pow(lambda, Math.abs(s) * invZ);
+    const t = Math.abs(s) * invZ;
+    const f = alpha * Math.pow(lambda, round ? t * t : t);
     pts[i] += ux * f;
     pts[i + 1] += uy * f;
   }
 }
 
 /**
- * A tooth whose line is displaced by a sine wave rather than being straight.
- * Still a shear along (ux, uy), so still area-preserving.
+ * A tooth whose line wanders instead of running straight — what you get by
+ * wiggling the comb from side to side as you pull it. Still a displacement
+ * along (ux, uy) that depends only on the perpendicular coordinate, so still a
+ * shear and still area-preserving.
+ *
+ * `waveform` is the shape of the wiggle: `'sine'` for the rounded waved combs
+ * that give moire and shell patterns, `'triangle'` for the hard side-to-side
+ * swing that gives chevron and zigzag.
  */
-export function wavyTine(pts, ox, oy, ux, uy, alpha, lambda, z, amplitude, wavelength) {
+export function wavyTine(
+  pts, ox, oy, ux, uy, alpha, lambda, z, amplitude, wavelength,
+  waveform = 'sine', profile = 'sharp',
+) {
   const nx = -uy;
   const ny = ux;
   const invZ = 1 / z;
   const k = (Math.PI * 2) / wavelength;
+  const triangle = waveform === 'triangle';
+  const round = profile === 'round';
+  const invWavelength = 1 / wavelength;
   for (let i = 0; i < pts.length; i += 2) {
     const px = pts[i] - ox;
     const py = pts[i + 1] - oy;
     const along = px * ux + py * uy;
     const across = px * nx + py * ny;
-    const s = across - amplitude * Math.sin(along * k);
-    const f = alpha * Math.pow(lambda, Math.abs(s) * invZ);
+    let wobble;
+    if (triangle) {
+      // A quarter turn of phase, so the triangle starts where the sine does and
+      // the two waveforms are interchangeable at the same amplitude.
+      const t = along * invWavelength + 0.25;
+      wobble = 1 - 4 * Math.abs(t - Math.floor(t) - 0.5);
+    } else {
+      wobble = Math.sin(along * k);
+    }
+    const t = Math.abs(across - amplitude * wobble) * invZ;
+    const f = alpha * Math.pow(lambda, round ? t * t : t);
+    pts[i] += ux * f;
+    pts[i + 1] += uy * f;
+  }
+}
+
+/**
+ * A tooth bent into a circular arc about (cx, cy): the curved rake, drawn round
+ * rather than across. Displacement is tangential and decays with distance from
+ * the arc, so every circle about the centre maps onto itself and the rotation
+ * depends only on the radius — area-preserving for exactly the reason `vortex`
+ * is, and by exactly the same construction.
+ *
+ * This is the tool behind the curved patterns: bird wing, gothic arch, and the
+ * concentric combs that open a rosette out into petals.
+ *
+ * @param radius the radius of the tooth's arc, in pixels
+ * @param alpha  arc length dragged along the tooth itself, in pixels
+ */
+export function arcTine(pts, cx, cy, radius, alpha, lambda, z, profile = 'sharp') {
+  const invZ = 1 / z;
+  const round = profile === 'round';
+  for (let i = 0; i < pts.length; i += 2) {
+    const vx = pts[i] - cx;
+    const vy = pts[i + 1] - cy;
+    const rho = Math.sqrt(vx * vx + vy * vy);
+    // The centre has no tangent direction, and no arc passes through it.
+    if (rho < 1e-9) continue;
+    const t = Math.abs(rho - radius) * invZ;
+    const f = alpha * Math.pow(lambda, round ? t * t : t);
+    // A constant arc length means a rotation falling off as 1/rho, which is
+    // what stops a curved rake tearing the middle of its own sweep apart.
+    const angle = f / rho;
+    if (angle < 1e-9 && angle > -1e-9) continue;
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    pts[i] = cx + vx * c - vy * s;
+    pts[i + 1] = cy + vx * s + vy * c;
+  }
+}
+
+/**
+ * Pour a stripe of ink of half-width `w` along the whole line through (ox, oy)
+ * in the direction (ux, uy).
+ *
+ * A poured line cuts the tray in two and shoves each half away from it, so the
+ * map is a translation of each half-plane by `w` along the normal. Jacobian 1
+ * on both sides, so this is exactly area-preserving in the same sense a disc
+ * injection is — and unlike a disc the displacement is uniform, which is why a
+ * stripe leaves the pattern either side of it undistorted instead of bulging it.
+ *
+ * A boundary straddling the line is cut, and bridged straight across the new
+ * stripe. That bridge lies inside the stripe, which is laid on top of it, and
+ * every later map carries the two together — so it stays hidden, exactly as the
+ * ink under a poured line does.
+ */
+export function injectLine(pts, ox, oy, ux, uy, w) {
+  const nx = -uy;
+  const ny = ux;
+  for (let i = 0; i < pts.length; i += 2) {
+    const s = (pts[i] - ox) * nx + (pts[i + 1] - oy) * ny;
+    const push = s < 0 ? -w : w;
+    pts[i] += nx * push;
+    pts[i + 1] += ny * push;
+  }
+}
+
+/**
+ * Ripple the whole surface: displace along (ux, uy) by a sine of the
+ * perpendicular coordinate.
+ *
+ * Displacement depends only on the coordinate across the direction it moves in,
+ * which makes this a shear like `tine` — Jacobian 1 everywhere, no teeth and no
+ * falloff. It is the Spanish ripple, with one honest caveat: a real Spanish is
+ * made by rocking the paper as it is laid, not by moving the film. The banding
+ * is the same; the mechanism is not.
+ */
+export function wave(pts, ox, oy, ux, uy, amplitude, wavelength, phase = 0) {
+  const nx = -uy;
+  const ny = ux;
+  const k = (Math.PI * 2) / wavelength;
+  for (let i = 0; i < pts.length; i += 2) {
+    const s = (pts[i] - ox) * nx + (pts[i + 1] - oy) * ny;
+    const f = amplitude * Math.sin(s * k + phase);
     pts[i] += ux * f;
     pts[i + 1] += uy * f;
   }

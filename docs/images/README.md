@@ -4,7 +4,7 @@ Nothing here is a hand-taken screenshot. Every figure is produced by
 [`tools/figures.mjs`](../../tools/figures.mjs):
 
 ```bash
-node tools/figures.mjs             # every figure, plus the three contact sheets
+node tools/figures.mjs             # every figure, plus the five contact sheets
 node tools/figures.mjs feather     # just the ones whose name matches
 ```
 
@@ -28,10 +28,18 @@ of tuning produces a feather.
   the pattern presets and the interactive path honest about each other.
 - `texture.png` — the same nonpareil with the per-pixel texture pass off and on.
 - `palettes.png` — the same feather in each of the four palettes.
+- `rakes.png` — one poured striped ground, one direction, four tools. A striped
+  ground rather than a stone one so that what the picture shows is the shape of
+  the tooth and not the shape of the drops, and the rakes are scaled up by three
+  so the tooth is legible: a comb whose teeth sit an inch apart leaves arches
+  twenty pixels wide on a tray this size, and twenty pixels is not enough to see
+  a rolled comb apart from a swung one.
+- `techniques.png` — the twelve patterns past the four the sequence walks.
 
-Eleven figures are captured; six are stored. These patterns compress badly —
-around a megabyte each — so anything that exists only to be tiled into a contact
-sheet is captured, used, and dropped rather than kept on disk twice. The run log
+Twenty-seven figures are captured; seven are stored. These patterns
+compress badly — around a megabyte each — so anything that exists only to be
+tiled into a contact sheet is captured, used, and dropped rather than kept on
+disk twice. The run log
 marks those `sheet only`. `node tools/figures.mjs feather` still writes any
 single figure you ask for by name.
 
