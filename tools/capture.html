@@ -45,6 +45,20 @@
       buildMs: Math.round(built - t0),
       renderMs: Math.round(performance.now() - built),
     };
+    // Export the canvas rather than screenshotting the viewport: no browser
+    // chrome, and a chance to scale down. These patterns are dense and compress
+    // badly, so storing them at capture resolution costs several megabytes each
+    // for detail nobody sees in a README.
+    window.__figurePng = (scale = 1) => {
+      const out = document.createElement('canvas');
+      out.width = Math.round(canvas.width * scale);
+      out.height = Math.round(canvas.height * scale);
+      const c2 = out.getContext('2d');
+      c2.imageSmoothingEnabled = true;
+      c2.imageSmoothingQuality = 'high';
+      c2.drawImage(canvas, 0, 0, out.width, out.height);
+      return out.toDataURL('image/png');
+    };
     window.__figureReady = true;
   } catch (err) {
     window.__figureError = String((err && err.stack) || err);

@@ -20,15 +20,20 @@ and are built from the library's own public operations — that is deliberate. I
 the maps are right the traditional patterns come out; if they are not, no amount
 of tuning produces a feather.
 
-- `stone`, `gelgit`, `nonpareil`, `feather`, `curl` — the traditional sequence,
-  each one the previous plus a tool pass. `sequence.png` is the first four
-  side by side.
-- `gestures` — the same tray built with nothing but the public gesture API: held
-  presses, flicked taps, and one dragged comb stroke. It is there to keep the
-  pattern presets and the interactive path honest about each other.
-- `texture-off` / `texture-on` — the same nonpareil with the per-pixel texture
-  pass disabled and enabled. `texture.png` pairs them.
-- `palette-*` — the same feather in each palette. `palettes.png` is the strip.
+- `sequence.png` — battal, gel-git, nonpareil and feather, each one the previous
+  plus a single tool pass.
+- `stone.png` — the ground on its own, where the nested rings are visible.
+- `gestures.png` — the same tray built with nothing but the public gesture API:
+  held presses, flicked taps, and one dragged comb stroke. It is there to keep
+  the pattern presets and the interactive path honest about each other.
+- `texture.png` — the same nonpareil with the per-pixel texture pass off and on.
+- `palettes.png` — the same feather in each of the four palettes.
+
+Eleven figures are captured; six are stored. These patterns compress badly —
+around a megabyte each — so anything that exists only to be tiled into a contact
+sheet is captured, used, and dropped rather than kept on disk twice. The run log
+marks those `sheet only`. `node tools/figures.mjs feather` still writes any
+single figure you ask for by name.
 
 ## These figures are reproducible, not merely repeatable
 

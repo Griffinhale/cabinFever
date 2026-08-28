@@ -8,83 +8,74 @@
   "browser": "firefox 152.0.5",
   "figures": [
     "stone.png",
-    "gelgit.png",
-    "nonpareil.png",
-    "feather.png",
-    "curl.png",
-    "gestures.png",
-    "texture-off.png",
-    "texture-on.png",
-    "palette-bright.png",
-    "palette-subdued.png",
-    "palette-ink.png"
+    "gestures.png"
   ],
   "stats": {
     "stone": {
       "drops": 246,
       "vertices": 23616,
-      "buildMs": 15,
-      "renderMs": 172
+      "buildMs": 23,
+      "renderMs": 186
     },
     "gelgit": {
       "drops": 246,
       "vertices": 81793,
-      "buildMs": 53,
-      "renderMs": 193
+      "buildMs": 70,
+      "renderMs": 246
     },
     "nonpareil": {
       "drops": 246,
       "vertices": 260290,
-      "buildMs": 274,
-      "renderMs": 523
+      "buildMs": 191,
+      "renderMs": 303
     },
     "feather": {
       "drops": 246,
       "vertices": 411956,
-      "buildMs": 480,
-      "renderMs": 735
+      "buildMs": 355,
+      "renderMs": 470
     },
     "curl": {
       "drops": 246,
       "vertices": 390130,
-      "buildMs": 444,
-      "renderMs": 347
+      "buildMs": 415,
+      "renderMs": 410
     },
     "gestures": {
       "drops": 133,
       "vertices": 45759,
-      "buildMs": 3774,
-      "renderMs": 171
+      "buildMs": 4991,
+      "renderMs": 149
     },
     "texture-off": {
       "drops": 246,
       "vertices": 260290,
-      "buildMs": 134,
-      "renderMs": 83
+      "buildMs": 164,
+      "renderMs": 72
     },
     "texture-on": {
       "drops": 246,
       "vertices": 260290,
-      "buildMs": 133,
-      "renderMs": 279
+      "buildMs": 199,
+      "renderMs": 299
     },
     "palette-bright": {
       "drops": 246,
       "vertices": 411956,
-      "buildMs": 323,
-      "renderMs": 412
+      "buildMs": 322,
+      "renderMs": 426
     },
     "palette-subdued": {
       "drops": 246,
       "vertices": 411956,
-      "buildMs": 254,
-      "renderMs": 416
+      "buildMs": 361,
+      "renderMs": 470
     },
     "palette-ink": {
       "drops": 246,
       "vertices": 411956,
-      "buildMs": 258,
-      "renderMs": 438
+      "buildMs": 358,
+      "renderMs": 483
     }
   }
 }

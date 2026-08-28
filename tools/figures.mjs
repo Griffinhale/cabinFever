@@ -29,6 +29,8 @@ const BROWSER = process.env.BROWSER || 'firefox';
 const PORT = Number(process.env.PORT || 8123);
 const DEBUG_PORT = Number(process.env.DEBUG_PORT || 9333);
 const VIEW = { width: 1280, height: 800 };
+/** Figures are captured at full size and stored smaller; see capture.html. */
+const FIGURE_SCALE = Number(process.env.FIGURE_SCALE || 0.72);
 
 /** Every figure the README uses, and the capture-page query that makes it. */
 const FIGURES = [
@@ -44,6 +46,13 @@ const FIGURES = [
   { name: 'palette-subdued', query: { script: 'feather', palette: '2' }, caption: 'subdued' },
   { name: 'palette-ink', query: { script: 'feather', palette: '3' }, caption: 'monochrome ink' },
 ];
+
+/**
+ * Figures written to disk. These dense patterns compress badly, so anything that
+ * only exists to be tiled into a contact sheet is captured, used, and dropped
+ * rather than stored twice.
+ */
+const KEEP = new Set(['stone', 'gestures', 'sequence', 'texture', 'palettes']);
 
 /** The traditional sequence: each pattern is the one before it, plus a tool. */
 const SEQUENCE = ['stone', 'gelgit', 'nonpareil', 'feather'];
@@ -183,37 +192,37 @@ async function capture(figure, bidi, context) {
   }
 
   const stats = await evaluate(bidi, context, 'JSON.stringify(window.__figureStats || {})');
-  const { data } = await bidi.send('browsingContext.captureScreenshot', { context });
-  const file = path.join(OUT, `${figure.name}.png`);
-  await writeFile(file, Buffer.from(data, 'base64'));
-  return { file, stats: JSON.parse(stats || '{}') };
+  const dataUrl = await evaluate(bidi, context, `window.__figurePng(${FIGURE_SCALE})`);
+  const png = dataUrl.split(',')[1];
+  const kept = KEEP.has(figure.name);
+  if (kept) await writeFile(path.join(OUT, `${figure.name}.png`), Buffer.from(png, 'base64'));
+  return { name: figure.name, png, kept, stats: JSON.parse(stats || '{}') };
 }
 
 /**
  * Contact sheets are rendered in the browser from the figures just captured, so
  * they can never disagree with them.
  */
-async function contactSheet(bidi, context, names, outName, columns) {
-  const cells = await Promise.all(
-    names.map(async (name) => {
-      const fig = FIGURES.find((f) => f.name === name);
-      const b64 = (await readFile(path.join(OUT, `${name}.png`))).toString('base64');
-      return `<figure><img src="data:image/png;base64,${b64}"><figcaption>${fig.caption}</figcaption></figure>`;
-    }),
-  );
+async function contactSheet(bidi, context, names, outName, columns, captured) {
+  const cells = names.map((name) => {
+    const fig = FIGURES.find((f) => f.name === name);
+    const b64 = captured.get(name);
+    if (!b64) throw new Error(`${outName} needs ${name}, which was not captured`);
+    return `<figure><img src="data:image/png;base64,${b64}"><figcaption>${fig.caption}</figcaption></figure>`;
+  });
   const html = `<!doctype html><meta charset="utf-8"><style>
-    body{margin:0;background:#efe9dd;font:600 26px/1.3 ui-monospace,monospace;color:#4a4034}
-    main{display:grid;grid-template-columns:repeat(${columns},1fr);gap:18px;padding:18px}
+    body{margin:0;background:#efe9dd;font:600 19px/1.3 ui-monospace,monospace;color:#4a4034}
+    main{display:grid;grid-template-columns:repeat(${columns},1fr);gap:14px;padding:14px}
     figure{margin:0}
     img{width:100%;display:block;border:1px solid #cbbfa9}
-    figcaption{padding:8px 2px 0}
+    figcaption{padding:6px 2px 0}
   </style><main>${cells.join('')}</main>`;
 
   memory.set('/__sheet', html);
   const rows = Math.ceil(names.length / columns);
   await bidi.send('browsingContext.setViewport', {
     context,
-    viewport: { width: 1600, height: Math.max(400, rows * 560) },
+    viewport: { width: 1200, height: Math.max(320, rows * 420) },
     devicePixelRatio: 1,
   });
   await bidi.send('browsingContext.navigate', {
@@ -240,26 +249,31 @@ async function main() {
   try {
     await bidi.send('browsingContext.setViewport', { context, viewport: VIEW, devicePixelRatio: 1 });
 
-    const files = [];
+    const captured = new Map();
     const stats = {};
+    const files = [];
     for (const figure of wanted) {
       process.stdout.write(`  ${figure.name.padEnd(16)} `);
       const result = await capture(figure, bidi, context);
-      files.push(result.file);
+      captured.set(result.name, result.png);
       stats[figure.name] = result.stats;
+      if (result.kept) files.push(`${result.name}.png`);
       const s = result.stats;
-      console.log(`${s.drops} drops · ${s.vertices} verts · ${s.buildMs}ms build · ${s.renderMs}ms render`);
+      console.log(
+        `${s.drops} drops · ${s.vertices} verts · ${s.buildMs}ms build · ${s.renderMs}ms render` +
+          (result.kept ? '' : ' · sheet only'),
+      );
     }
 
     if (!filter.length) {
       process.stdout.write('  sequence sheet ... ');
-      await contactSheet(bidi, context, SEQUENCE, 'sequence', 2);
+      await contactSheet(bidi, context, SEQUENCE, 'sequence', 2, captured);
       console.log('ok');
       process.stdout.write('  texture sheet ... ');
-      await contactSheet(bidi, context, TEXTURE_SHEET, 'texture', 2);
+      await contactSheet(bidi, context, TEXTURE_SHEET, 'texture', 2, captured);
       console.log('ok');
       process.stdout.write('  palettes sheet ... ');
-      await contactSheet(bidi, context, PALETTE_SHEET, 'palettes', 2);
+      await contactSheet(bidi, context, PALETTE_SHEET, 'palettes', 2, captured);
       console.log('ok');
 
       await writeFile(
@@ -270,7 +284,7 @@ async function main() {
             seed: SEED,
             viewport: VIEW,
             browser,
-            figures: files.map((f) => path.basename(f)),
+            figures: files,
             stats,
           },
           null,
